@@ -101,7 +101,7 @@ const Navbar = () => {
     { name: 'Accesos', href: '/comprar-boletos' },
     { name: 'Galería', href: '/galeria' },
     { name: 'Música', href: '/musica' },
-    { name: 'Tienda', href: '/tienda' },
+    // { name: 'Tienda', href: '/tienda' },
     { name: 'Rastreo', href: '/rastreo' },
     { name: 'Ambar te escribe', href: '/ambar-te-escribe' },
     { name: 'Contacto', href: '/contacto' },
@@ -150,19 +150,18 @@ const Navbar = () => {
             animate={
               isCartBouncing
                 ? {
-                    scale: [1, 1.35, 0.9, 1.15, 1],
-                    rotate: [0, -10, 10, -5, 0],
-                  }
+                  scale: [1, 1.35, 0.9, 1.15, 1],
+                  rotate: [0, -10, 10, -5, 0],
+                }
                 : { scale: 1, rotate: 0 }
             }
             transition={{ duration: 0.5, ease: 'easeInOut' }}
             whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.92 }}
-            className={`shrink-0 relative p-2.5 rounded-full border transition-all flex items-center justify-center ${
-              cartItemsCount > 0
+            className={`shrink-0 relative p-2.5 rounded-full border transition-all flex items-center justify-center ${cartItemsCount > 0
                 ? 'bg-amber-honey/15 border-amber-honey text-amber-honey shadow-lg shadow-amber-honey/20'
                 : 'bg-[#181028] border-purple-500/30 text-purple-200 hover:text-white hover:bg-purple-600/30 hover:border-purple-400/50'
-            }`}
+              }`}
             title="Ver Bolsa de Compras"
             aria-label="Ver Bolsa de Compras"
           >
@@ -246,18 +245,17 @@ const Navbar = () => {
             animate={
               isCartBouncing
                 ? {
-                    scale: [1, 1.35, 0.9, 1.15, 1],
-                    rotate: [0, -10, 10, -5, 0],
-                  }
+                  scale: [1, 1.35, 0.9, 1.15, 1],
+                  rotate: [0, -10, 10, -5, 0],
+                }
                 : { scale: 1, rotate: 0 }
             }
             transition={{ duration: 0.5, ease: 'easeInOut' }}
             whileTap={{ scale: 0.9 }}
-            className={`relative p-2 rounded-full border transition-all flex items-center justify-center ${
-              cartItemsCount > 0
+            className={`relative p-2 rounded-full border transition-all flex items-center justify-center ${cartItemsCount > 0
                 ? 'bg-amber-honey/15 border-amber-honey text-amber-honey shadow-md shadow-amber-honey/20'
                 : 'bg-[#181028] border-purple-500/30 text-purple-200 hover:text-white'
-            }`}
+              }`}
             aria-label="Bolsa de compras"
           >
             <ShoppingBag size={18} />
