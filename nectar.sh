@@ -415,6 +415,8 @@ case $COMMAND in
         $COMPOSE_BIN --env-file .env.staging -f docker-compose.staging.yml build "$@"
         remove_conflicting_containers ambar_staging_backend ambar_staging_frontend ambar_staging_nginx ambar_staging_autostop
         $COMPOSE_BIN --env-file .env.staging -f docker-compose.staging.yml up -d "$@"
+        echo "Applying Staging Database Migrations..."
+        run_django_cmd_staging migrate --noinput
         ;;
     restart-staging)
         echo "Restarting Staging Environment..."
@@ -513,6 +515,8 @@ case $COMMAND in
         $COMPOSE_BIN -f docker-compose.prod.yml build "$@"
         remove_conflicting_containers ambar_backend ambar_frontend
         $COMPOSE_BIN -f docker-compose.prod.yml up -d "$@"
+        echo "Applying Production Database Migrations..."
+        run_django_cmd_prod migrate --noinput
         ;;
     down-prod)
         echo "Stopping Production Environment..."
