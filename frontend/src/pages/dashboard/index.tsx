@@ -8858,12 +8858,21 @@ export default function AdminDashboard() {
                                           }}
                                           className="w-6 h-6 rounded-md bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
                                         />
-                                        <input>
+                                        <select
+                                          value={cta.border_width || '0px'}
+                                          onChange={e => {
+                                            const newCtas = [...campCtas];
+                                            newCtas[idx].border_width = e.target.value;
+                                            setCampCtas(newCtas);
+                                          }}
+                                          className="bg-black/40 text-[#F4F6F0] border border-white/10 rounded-lg px-2 py-1 text-[10px] [color-scheme:dark]"
+                                        >
+                                          <option value="0px">Sin borde</option>
                                           <option value="1px">Fino (1px)</option>
                                           <option value="2px">Medio (2px)</option>
                                           <option value="3px">Grueso (3px)</option>
-                                        </input>
-                                      </select>
+                                        </select>
+                                      </div>
                                     </div>
 
                                     <div className="space-y-1">
