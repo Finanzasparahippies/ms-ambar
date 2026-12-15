@@ -71,7 +71,7 @@ const Layout = ({ children }: LayoutProps) => {
               <li><a href="/" className="hover:text-amber-honey transition-colors">Inicio</a></li>
               <li><a href="/comprar-boletos" className="hover:text-amber-honey transition-colors">Accesos</a></li>
               <li><a href="/musica" className="hover:text-amber-honey transition-colors">Música</a></li>
-              <li><a href="/tienda" className="hover:text-amber-honey transition-colors">Tienda</a></li>
+              {/* <li><a href="/tienda" className="hover:text-amber-honey transition-colors">Tienda</a></li> */}
               <li><a href="/galeria" className="hover:text-amber-honey transition-colors">Galería</a></li>
               <li><a href="/ambar-te-escribe" className="hover:text-amber-honey transition-colors">Ambar Te escribe</a></li>
               <li><a href="/contacto" className="hover:text-amber-honey transition-colors">Contacto</a></li>
