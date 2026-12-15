@@ -14,6 +14,8 @@ export interface SectionThemeSpec {
   card_bg?: string;
   card_box_shadow?: string;
   button_bg?: string;
+  button_bg_end?: string;
+  button_style?: ButtonStyle;
   button_text?: string;
   button_hover_bg?: string;
   button_hover_text?: string;

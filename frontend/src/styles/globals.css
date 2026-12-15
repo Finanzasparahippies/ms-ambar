@@ -151,9 +151,17 @@ html[data-studio-active='true'] body {
   transition: padding-right 0.25s ease, padding-top 0.2s ease;
 }
 
+html[data-studio-active='true'] nav.fixed {
+  top: 48px !important;
+  transition: top 0.2s ease, right 0.25s ease;
+}
+
 @media (min-width: 768px) {
   html[data-studio-active='true'][data-studio-sidebar='open'] body {
     padding-right: 360px;
+  }
+  html[data-studio-active='true'][data-studio-sidebar='open'] nav.fixed {
+    right: 360px !important;
   }
 }
 
@@ -362,7 +370,8 @@ textarea::placeholder {
   box-shadow: 0 10px 25px -8px var(--btn-glow, rgba(229, 169, 59, 0.4));
 }
 
-[data-btn-style='GRADIENT'] .nectar-themed-btn {
+[data-btn-style='GRADIENT'] .nectar-themed-btn,
+[data-section-btn-style='GRADIENT'] .nectar-themed-btn {
   background: linear-gradient(135deg, var(--btn-bg, #E5A93B), var(--btn-bg-end, #22A6B7));
   color: var(--btn-text, #080C0A);
   box-shadow: 0 12px 28px -8px var(--btn-glow, rgba(229, 169, 59, 0.45));

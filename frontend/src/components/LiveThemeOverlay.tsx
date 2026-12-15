@@ -794,7 +794,8 @@ export const LiveThemeOverlay: React.FC = () => {
                         { label: 'Fondo de sección', key: 'bg_color', fallback: bgSurface },
                         { label: 'Títulos de sección', key: 'heading_color', fallback: headingColor },
                         { label: 'Texto de sección', key: 'text_color', fallback: textPrimary },
-                        { label: 'Botón de sección', key: 'button_bg', fallback: accentPrimary },
+                        { label: 'Botón de sección', key: 'button_bg', fallback: buttonBg },
+                        { label: 'Degradado Fin Botón', key: 'button_bg_end', fallback: buttonBgEnd },
                       ].map(f => {
                         const secVal =
                           (theme.sectionThemes?.[selectedSectionKey] as any)?.[f.key] || f.fallback;
@@ -805,13 +806,25 @@ export const LiveThemeOverlay: React.FC = () => {
                               <input
                                 type="color"
                                 value={isValidHexColor(secVal) ? secVal : '#000000'}
-                                onChange={e =>
-                                  updateSectionOverride(
-                                    selectedSectionKey,
-                                    f.key,
-                                    e.target.value.toUpperCase()
-                                  )
-                                }
+                                onChange={e => {
+                                  const val = e.target.value.toUpperCase();
+                                  if (f.key === 'button_bg_end') {
+                                    const current = theme.sectionThemes?.[selectedSectionKey] || {};
+                                    applyDraftWithHistory({
+                                      themeMode: 'section',
+                                      sectionThemes: {
+                                        ...(theme.sectionThemes || {}),
+                                        [selectedSectionKey]: {
+                                          ...current,
+                                          button_bg_end: val,
+                                          button_style: 'GRADIENT',
+                                        },
+                                      },
+                                    });
+                                  } else {
+                                    updateSectionOverride(selectedSectionKey, f.key, val);
+                                  }
+                                }}
                                 className="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer"
                               />
                               <input
@@ -945,27 +958,33 @@ export const LiveThemeOverlay: React.FC = () => {
                         </div>
                       </div>
 
-                      {buttonStyle === 'GRADIENT' && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-white/80">Degradado Fin</span>
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="color"
-                              value={isValidHexColor(buttonBgEnd) ? buttonBgEnd : '#22A6B7'}
-                              onChange={e =>
-                                applyDraftWithHistory({ buttonBgEnd: e.target.value.toUpperCase() })
-                              }
-                              className="w-8 h-8 rounded bg-transparent border-0 cursor-pointer"
-                            />
-                            <input
-                              type="text"
-                              value={buttonBgEnd}
-                              onChange={e => applyDraftWithHistory({ buttonBgEnd: e.target.value })}
-                              className="w-24 min-h-[34px] bg-[#0B0D10] border border-white/15 rounded-lg px-2 text-xs font-mono text-white"
-                            />
-                          </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-white/80">Degradado Fin</span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={isValidHexColor(buttonBgEnd) ? buttonBgEnd : '#22A6B7'}
+                            onChange={e =>
+                              applyDraftWithHistory({
+                                buttonBgEnd: e.target.value.toUpperCase(),
+                                buttonStyle: 'GRADIENT',
+                              })
+                            }
+                            className="w-8 h-8 rounded bg-transparent border-0 cursor-pointer"
+                          />
+                          <input
+                            type="text"
+                            value={buttonBgEnd}
+                            onChange={e =>
+                              applyDraftWithHistory({
+                                buttonBgEnd: e.target.value,
+                                buttonStyle: 'GRADIENT',
+                              })
+                            }
+                            className="w-24 min-h-[34px] bg-[#0B0D10] border border-white/15 rounded-lg px-2 text-xs font-mono text-white"
+                          />
                         </div>
-                      )}
+                      </div>
 
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs text-white/80">Texto Botón</span>

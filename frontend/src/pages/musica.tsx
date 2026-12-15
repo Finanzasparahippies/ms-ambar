@@ -489,7 +489,7 @@ const MusicPage: React.FC = () => {
               <button
                 onClick={handleSyncPlatform}
                 disabled={syncing}
-                className="bg-amber-honey text-black hover:bg-amber-gold border border-amber-honey px-8 py-4 rounded-full text-xs font-black uppercase tracking-[0.2em] flex items-center gap-2.5 transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-honey/50 shadow-xl shadow-amber-honey/20 disabled:opacity-50"
+                className="nectar-themed-btn px-8 py-4 text-xs font-black uppercase tracking-[0.2em] disabled:opacity-50"
               >
                 <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
                 {syncing ? 'Sincronizando Plataformas...' : 'Sincronizar Ahora'}

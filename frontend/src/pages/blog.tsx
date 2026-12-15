@@ -452,7 +452,7 @@ export default function BlogPage() {
                         setEditingPost(null);
                         setIsEditorOpen(true);
                       }}
-                      className="bg-amber-honey text-nature-night px-6 py-3.5 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 shadow-lg shadow-amber-honey/20 mt-4 md:mt-0"
+                      className="nectar-themed-btn px-6 py-3.5 text-[10px] font-black uppercase tracking-[0.2em] mt-4 md:mt-0"
                     >
                       <Plus size={14} /> Nueva Entrada
                     </motion.button>

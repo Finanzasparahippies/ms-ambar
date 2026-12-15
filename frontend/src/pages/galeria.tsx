@@ -497,7 +497,7 @@ export default function GalleryPage() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setIsOptimizerModalOpen(true)}
-                className="flex items-center gap-2 px-5 py-3 rounded-full border border-amber-400/60 bg-amber-400/20 text-amber-400 font-black uppercase tracking-wider text-xs shadow-lg hover:bg-amber-400 hover:text-slate-950 transition-all duration-300"
+                className="nectar-themed-btn px-5 py-3 font-black uppercase tracking-wider text-xs"
               >
                 <Sparkles size={16} />
                 Optimizar Imágenes
@@ -507,7 +507,7 @@ export default function GalleryPage() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setIsUploadModalOpen(true)}
-                className="flex items-center gap-2 px-5 py-3 rounded-full border border-amber-honey/40 bg-amber-honey/10 text-amber-honey font-bold uppercase tracking-wider text-xs shadow-glow hover:bg-amber-honey hover:text-nature-night transition-all duration-300"
+                className="nectar-themed-btn px-5 py-3 font-bold uppercase tracking-wider text-xs"
               >
                 <Plus size={16} />
                 Añadir Multimedia

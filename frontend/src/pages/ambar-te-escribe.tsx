@@ -527,7 +527,7 @@ export default function AmbarTeEscribePage() {
                 <button
                   type="submit"
                   disabled={newsletterSubmitting}
-                  className="w-full bg-gradient-to-r from-amber-honey via-amber-gold to-amber-500 hover:from-amber-gold hover:to-amber-500 active:scale-[0.98] text-[#1E2B22] font-black text-[10px] uppercase tracking-[0.25em] py-[18px] rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(245,158,11,0.15)] hover:shadow-[0_0_35px_rgba(245,158,11,0.35)] whitespace-nowrap text-center flex items-center justify-center gap-2 hover:scale-[1.02]"
+                  className="nectar-themed-btn w-full font-black text-[10px] uppercase tracking-[0.25em] py-[18px] whitespace-nowrap text-center"
                 >
                   {newsletterSubmitting ? (
                     <span className="flex items-center gap-2">
@@ -571,7 +571,7 @@ export default function AmbarTeEscribePage() {
                         setEditingPost(null);
                         setIsEditorOpen(true);
                       }}
-                      className="bg-amber-honey text-nature-night px-6 py-3.5 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 shadow-lg shadow-amber-honey/20 mt-4 md:mt-0"
+                      className="nectar-themed-btn px-6 py-3.5 text-[10px] font-black uppercase tracking-[0.2em] mt-4 md:mt-0"
                     >
                       <Plus size={14} /> Nueva Entrada
                     </motion.button>

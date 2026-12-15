@@ -73,6 +73,9 @@ export const ThemedSection: React.FC<ThemedSectionProps> = ({
   } else if (spec.button_text) {
     customVars['--btn-text'] = spec.button_text;
   }
+  if (spec.button_bg_end) {
+    customVars['--btn-bg-end'] = spec.button_bg_end;
+  }
 
   const rgbPrimary = hexToRgb(accentColor || headingColor);
   if (rgbPrimary) {
@@ -123,6 +126,7 @@ export const ThemedSection: React.FC<ThemedSectionProps> = ({
       data-section-shape={spec.particle_shape}
       data-section-animation={effectiveAnimation}
       data-section-image-filter={spec.image_filter || 'none'}
+      data-section-btn-style={spec.button_style || (spec.button_bg_end ? 'GRADIENT' : undefined)}
       style={combinedStyle}
       suppressHydrationWarning={true}
       className={`relative transition-colors duration-300 ${radiusClass} ${isFooter ? 'isolation-auto !transform-none !animate-none' : ''} ${className}`}

@@ -503,7 +503,7 @@ class SiteThemeConfigSerializer(serializers.ModelSerializer):
             return {}
         if not isinstance(value, dict):
             raise serializers.ValidationError("section_themes debe ser un diccionario.")
-        hex_keys = {'bg_color', 'heading_color', 'text_color', 'button_bg', 'button_text', 'button_color', 'accent_color'}
+        hex_keys = {'bg_color', 'heading_color', 'text_color', 'button_bg', 'button_bg_end', 'button_text', 'button_color', 'accent_color'}
         for sec_key, sec_val in value.items():
             if not isinstance(sec_val, dict):
                 continue
