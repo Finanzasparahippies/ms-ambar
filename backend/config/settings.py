@@ -189,6 +189,8 @@ BACKEND_URL = env("BACKEND_URL", default="http://localhost:8000")
 # Music External Platform Credentials
 SPOTIFY_CLIENT_ID = env("SPOTIFY_CLIENT_ID", default="")
 SPOTIFY_CLIENT_SECRET = env("SPOTIFY_CLIENT_SECRET", default="")
+SPOTIFY_REDIRECT_URI = env("SPOTIFY_REDIRECT_URI", default="https://msambar.com/callback")
+SPOTIFY_ARTIST_ID = env("SPOTIFY_ARTIST_ID", default="0jgJv4J29BJiJu1luw2SdA")
 YOUTUBE_API_KEY = env("YOUTUBE_API_KEY", default="")
 ITUNES_SEARCH_URL = env("ITUNES_SEARCH_URL", default="https://itunes.apple.com/search")
 

@@ -1,6 +1,7 @@
 import logging
 import re
 import time
+from urllib.parse import urlencode
 import requests
 from django.conf import settings
 from django.core.cache import cache
@@ -116,6 +117,119 @@ class MusicIngestionService:
         return []
 
     @staticmethod
+    def _get_spotify_credentials():
+        try:
+            config = MusicConfig.get_solo()
+            client_id = (config.spotify_client_id if config.spotify_client_id else getattr(settings, 'SPOTIFY_CLIENT_ID', '')).strip()
+            client_secret = (config.spotify_client_secret if config.spotify_client_secret else getattr(settings, 'SPOTIFY_CLIENT_SECRET', '')).strip()
+        except Exception as err:
+            logger.warning(f"[MusicIngestionService] Error leyendo MusicConfig para Spotify: {err}")
+            client_id = getattr(settings, 'SPOTIFY_CLIENT_ID', '').strip()
+            client_secret = getattr(settings, 'SPOTIFY_CLIENT_SECRET', '').strip()
+        return client_id, client_secret
+
+    @staticmethod
+    def build_spotify_oauth_authorize_url(state: str) -> str:
+        client_id, _ = MusicIngestionService._get_spotify_credentials()
+        if not client_id or client_id.startswith('mock_'):
+            raise ValueError("SPOTIFY_CLIENT_ID no está configurado.")
+        redirect_uri = getattr(settings, 'SPOTIFY_REDIRECT_URI', 'https://msambar.com/callback')
+        params = urlencode({
+            "client_id": client_id,
+            "response_type": "code",
+            "redirect_uri": redirect_uri,
+            "scope": "user-read-email user-read-private",
+            "state": state,
+        })
+        return f"https://accounts.spotify.com/authorize?{params}"
+
+    @staticmethod
+    def exchange_spotify_oauth_code(code: str) -> dict:
+        client_id, client_secret = MusicIngestionService._get_spotify_credentials()
+        if not client_id or not client_secret or client_id.startswith('mock_'):
+            raise ValueError("Credenciales de Spotify no configuradas.")
+        redirect_uri = getattr(settings, 'SPOTIFY_REDIRECT_URI', 'https://msambar.com/callback')
+        res = requests.post(
+            "https://accounts.spotify.com/api/token",
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": redirect_uri,
+            },
+            auth=(client_id, client_secret),
+            timeout=8,
+        )
+        if res.status_code != 200:
+            raise RuntimeError(f"Spotify OAuth rechazó el código (HTTP {res.status_code}).")
+        payload = res.json()
+        access_token = payload.get("access_token")
+        expires_in = int(payload.get("expires_in") or 3600)
+        if access_token:
+            cache.set("spotify_oauth_user_token", access_token, max(60, expires_in - 60))
+        return {
+            "connected": bool(access_token),
+            "expires_in": expires_in,
+            "scope": payload.get("scope", ""),
+        }
+
+    @staticmethod
+    def fetch_spotify_artist_discography(artist_id=None):
+        """
+        Obtiene los álbumes, sencillos y pistas reales de Ms Ambar desde Spotify Web API
+        usando el Artist ID oficial y Client Credentials Flow.
+        """
+        target_artist_id = (artist_id or getattr(settings, 'SPOTIFY_ARTIST_ID', '0jgJv4J29BJiJu1luw2SdA')).strip()
+        cache_key = f"spotify_artist_discography_{target_artist_id}"
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        token = MusicIngestionService.get_spotify_access_token()
+        if not token or not target_artist_id:
+            return []
+
+        headers = {"Authorization": f"Bearer {token}"}
+        albums_url = f"https://api.spotify.com/v1/artists/{target_artist_id}/albums"
+        try:
+            res = requests.get(
+                albums_url,
+                headers=headers,
+                params={"include_groups": "album,single", "market": "MX", "limit": 15},
+                timeout=8,
+            )
+            if res.status_code != 200:
+                logger.warning(f"[MusicIngestionService] Spotify artist albums HTTP {res.status_code}")
+                return []
+
+            items = res.json().get("items", [])
+            enriched_albums = []
+            seen_names = set()
+            for alb in items:
+                alb_id = alb.get("id")
+                alb_name = (alb.get("name") or "").strip()
+                if not alb_id or not alb_name or alb_name.lower() in seen_names:
+                    continue
+                seen_names.add(alb_name.lower())
+
+                tracks_res = requests.get(
+                    f"https://api.spotify.com/v1/albums/{alb_id}/tracks",
+                    headers=headers,
+                    params={"market": "MX", "limit": 50},
+                    timeout=8,
+                )
+                tracks = tracks_res.json().get("items", []) if tracks_res.status_code == 200 else []
+                alb_copy = dict(alb)
+                alb_copy["tracks_items"] = tracks
+                enriched_albums.append(alb_copy)
+
+            cache.set(cache_key, enriched_albums, CACHE_TTL_SECONDS)
+            logger.info(f"[MusicIngestionService] Discografía oficial de Spotify obtenida: {len(enriched_albums)} lanzamientos.")
+            return enriched_albums
+        except Exception as err:
+            logger.error(f"[MusicIngestionService] Error consultando discografía de Spotify: {sanitize_sensitive_info(err)}")
+            return []
+
+    @staticmethod
     def fetch_itunes_tracks(artist_name="Ms Ambar"):
         """
         Obtiene canciones y previsualizaciones reales desde iTunes Search API con caché de 24h.
@@ -215,8 +329,67 @@ class MusicIngestionService:
             logger.info(f"[MusicIngestionService] Eliminados {deleted_albums} álbumes y {deleted_tracks} pistas ficticias de prueba.")
 
         itunes_results = MusicIngestionService.fetch_itunes_tracks(query)
-        _ = MusicIngestionService.fetch_spotify_catalog(query)
+        spotify_albums = MusicIngestionService.fetch_spotify_artist_discography()
         _ = MusicIngestionService.fetch_youtube_tracks(query)
+
+        # Mapa auxiliar de previews de iTunes por título normalizado
+        itunes_preview_map = {}
+        for item in itunes_results:
+            t_name = (item.get("trackName") or "").strip().lower()
+            p_url = item.get("previewUrl")
+            if t_name and p_url and t_name not in itunes_preview_map:
+                itunes_preview_map[t_name] = p_url
+
+        if spotify_albums:
+            last_album = None
+            for sp_alb in spotify_albums:
+                sp_id = sp_alb.get("id")
+                title = (sp_alb.get("name") or "Lanzamiento Ms Ambar").strip()
+                release_date_str = sp_alb.get("release_date") or ""
+                release_year = release_date_str[:4] if len(release_date_str) >= 4 else "2026"
+                parsed_release_date = release_date_str if len(release_date_str) == 10 else None
+                images = sp_alb.get("images") or []
+                cover_url = images[0].get("url") if images else "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=800&q=80"
+                sp_url = (sp_alb.get("external_urls") or {}).get("spotify") or "https://open.spotify.com/artist/0jgJv4J29BJiJu1luw2SdA"
+                album_type = sp_alb.get("album_type", "single")
+
+                album_obj, _ = Album.objects.update_or_create(
+                    spotify_id=sp_id,
+                    defaults={
+                        "title": title,
+                        "release_year": release_year,
+                        "release_date": parsed_release_date,
+                        "cover_url": cover_url,
+                        "description": f"{'Álbum' if album_type == 'album' else 'Sencillo'} oficial de Ms. Ambar ({release_year}).",
+                        "spotify_url": sp_url,
+                        "apple_music_url": "https://music.apple.com/us/artist/ms-ambar/1565253542",
+                        "youtube_url": "https://www.youtube.com/c/ambarcarvajal",
+                        "youtube_music_url": "https://music.youtube.com/@Ms.AmbarOficial",
+                        "amazon_music_url": "https://music.amazon.com/artists/B09S6TLQ5B/ms-ambar",
+                    },
+                )
+                for idx, trk in enumerate(sp_alb.get("tracks_items") or [], start=1):
+                    trk_id = trk.get("id")
+                    trk_title = (trk.get("name") or f"Pista {idx}").strip()
+                    duration = max(1, (trk.get("duration_ms") or 210000) // 1000)
+                    preview = trk.get("preview_url") or itunes_preview_map.get(trk_title.lower())
+                    if not trk_id:
+                        continue
+                    Track.objects.update_or_create(
+                        spotify_id=trk_id,
+                        defaults={
+                            "album": album_obj,
+                            "title": trk_title,
+                            "track_number": trk.get("track_number") or idx,
+                            "duration_seconds": duration,
+                            "preview_url": preview,
+                            "is_single": album_type == "single",
+                        },
+                    )
+                last_album = album_obj
+            if last_album:
+                logger.info(f"[MusicIngestionService] Sincronización Spotify completada: {len(spotify_albums)} lanzamientos reales.")
+                return last_album
 
         if not itunes_results:
             existing = Album.objects.filter(title="Ms Ambar Aleatorio").first()

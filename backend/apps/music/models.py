@@ -127,11 +127,14 @@ from django.core.cache import cache
 
 def clear_music_caches():
     """Limpia en tiempo real las claves de caché de credenciales, playlists y catálogos de música."""
+    from django.conf import settings
+    artist_id = getattr(settings, 'SPOTIFY_ARTIST_ID', '0jgJv4J29BJiJu1luw2SdA')
     keys_to_clear = [
         "spotify_access_token",
         "music_config_cache",
         "music_playlists_cache",
         "spotify_catalog_ms_ambar",
+        f"spotify_artist_discography_{artist_id}",
         "youtube_tracks_ms_ambar",
         "itunes_tracks_ms_ambar"
     ]

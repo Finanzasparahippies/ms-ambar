@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import Head from 'next/head';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, Share2, Disc, Youtube, Music, RefreshCw, Volume2, Sparkles, Send } from 'lucide-react';
+import { Play, Pause, Share2, Disc, Youtube, Music, RefreshCw, Volume2, Sparkles, Send, SkipBack, SkipForward } from 'lucide-react';
 import axios from 'axios';
+import api from '../lib/api';
 import ThemedSection from '../components/ThemedSection';
 import { getApiUrl } from '../lib/utils';
 import { showToast } from '../lib/notifications';
@@ -220,14 +221,16 @@ const MusicPage: React.FC = () => {
   const handleSyncPlatform = async () => {
     try {
       setSyncing(true);
-      const apiUrl = getApiUrl();
-      const res = await axios.post(`${apiUrl}/music/sync/`, { query: 'Ms Ambar' });
+      const res = await api.post('/music/sync/', { query: 'Ms Ambar' });
       if (res.data) {
         showToast.success('Metadatos de plataformas sincronizados correctamente.');
         await fetchAlbums();
       }
-    } catch (err) {
-      showToast.error('Respuesta de respaldo aplicada tras reintento exponencial.');
+    } catch (err: any) {
+      console.error('[MusicPage] Error sincronizando plataformas:', err);
+      showToast.error(
+        err.response?.data?.error || 'No se pudo sincronizar el catálogo musical.'
+      );
     } finally {
       setSyncing(false);
     }
@@ -286,7 +289,11 @@ const MusicPage: React.FC = () => {
         audioRef.current.pause();
         setIsPlaying(false);
       } else if (audioRef.current) {
-        audioRef.current.play().catch(() => { });
+        audioRef.current.play().catch((err) => {
+          console.warn('Error al reanudar reproducción:', err);
+          setIsPlaying(false);
+          showToast.error('No se pudo reanudar la reproducción de audio.');
+        });
         setIsPlaying(true);
       }
       return;
@@ -305,9 +312,15 @@ const MusicPage: React.FC = () => {
       setIsPlaying(false);
     };
 
+    newAudio.onerror = () => {
+      setIsPlaying(false);
+      showToast.error('No se pudo cargar la vista previa de audio.');
+    };
+
     newAudio.play().catch((err) => {
       console.warn('Playback error:', err);
       setIsPlaying(false);
+      showToast.error('El navegador bloqueó o falló al reproducir el audio.');
     });
   }, [activeTrack, isPlaying]);
 
@@ -760,6 +773,28 @@ const MusicPage: React.FC = () => {
         activeTrack={activeTrack}
         isPlaying={isPlaying}
         onTogglePlay={toggleTrackPlayback}
+        onPrevious={() => {
+          const playable = activeAlbums.flatMap((alb) =>
+            (alb.tracks || [])
+              .filter((t) => Boolean(t.full_audio_url || t.audio_file || t.preview_url))
+              .map((t) => ({ track: t, albumTitle: alb.title, coverUrl: alb.cover_url }))
+          );
+          if (!playable.length || !activeTrack) return;
+          const idx = playable.findIndex((p) => p.track.id === activeTrack.id);
+          const prevItem = playable[(idx - 1 + playable.length) % playable.length];
+          toggleTrackPlayback(prevItem.track, prevItem.albumTitle, prevItem.coverUrl);
+        }}
+        onNext={() => {
+          const playable = activeAlbums.flatMap((alb) =>
+            (alb.tracks || [])
+              .filter((t) => Boolean(t.full_audio_url || t.audio_file || t.preview_url))
+              .map((t) => ({ track: t, albumTitle: alb.title, coverUrl: alb.cover_url }))
+          );
+          if (!playable.length || !activeTrack) return;
+          const idx = playable.findIndex((p) => p.track.id === activeTrack.id);
+          const nextItem = playable[(idx + 1) % playable.length];
+          toggleTrackPlayback(nextItem.track, nextItem.albumTitle, nextItem.coverUrl);
+        }}
         audioRef={audioRef}
       />
     </ThemedSection>
@@ -770,6 +805,8 @@ interface NowPlayingPlayerProps {
   activeTrack: TrackItem | null;
   isPlaying: boolean;
   onTogglePlay: (track: TrackItem) => void;
+  onPrevious?: () => void;
+  onNext?: () => void;
   audioRef: React.MutableRefObject<HTMLAudioElement | null>;
 }
 
@@ -786,6 +823,8 @@ export const NowPlayingPlayer: React.FC<NowPlayingPlayerProps> = React.memo(({
   activeTrack,
   isPlaying,
   onTogglePlay,
+  onPrevious,
+  onNext,
   audioRef,
 }) => {
   const [currentTime, setCurrentTime] = useState<number>(0);
@@ -917,14 +956,34 @@ export const NowPlayingPlayer: React.FC<NowPlayingPlayerProps> = React.memo(({
             </div>
           </div>
 
-          <button
-            onClick={() => onTogglePlay(activeTrack)}
-            aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
-            className="w-11 h-11 rounded-2xl bg-amber-honey text-black flex items-center justify-center hover:scale-105 transition-transform focus:outline-none shrink-0 shadow-lg shadow-amber-honey/20"
-            data-testid="now-playing-toggle"
-          >
-            {isPlaying ? <Pause size={18} /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onPrevious && (
+              <button
+                onClick={onPrevious}
+                aria-label="Pista anterior"
+                className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[#F4F6F0]/80 flex items-center justify-center transition-colors"
+              >
+                <SkipBack size={15} />
+              </button>
+            )}
+            <button
+              onClick={() => onTogglePlay(activeTrack)}
+              aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+              className="w-11 h-11 rounded-2xl bg-amber-honey text-black flex items-center justify-center hover:scale-105 transition-transform focus:outline-none shrink-0 shadow-lg shadow-amber-honey/20"
+              data-testid="now-playing-toggle"
+            >
+              {isPlaying ? <Pause size={18} /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
+            </button>
+            {onNext && (
+              <button
+                onClick={onNext}
+                aria-label="Siguiente pista"
+                className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[#F4F6F0]/80 flex items-center justify-center transition-colors"
+              >
+                <SkipForward size={15} />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="w-full space-y-1.5">

@@ -1,7 +1,9 @@
 import logging
+import secrets
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from django.core.cache import cache
@@ -10,6 +12,10 @@ from .serializers import AlbumSerializer, TrackSerializer, MusicConfigSerializer
 from .services import MusicIngestionService
 
 logger = logging.getLogger('apps.music')
+
+
+class MusicSyncThrottle(UserRateThrottle):
+    rate = '20/hour'
 
 
 class IsAdminOrReadOnly(permissions.BasePermission):
@@ -27,8 +33,16 @@ class MusicConfigView(APIView):
 
     def get(self, request):
         config = MusicConfig.get_solo()
-        serializer = MusicConfigSerializer(config)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        if request.user and request.user.is_staff:
+            serializer = MusicConfigSerializer(config)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response({
+            'id': config.id,
+            'discography_description': config.discography_description,
+            'apple_music_region': config.apple_music_region,
+            'amazon_music_artist_id': config.amazon_music_artist_id,
+            'updated_at': config.updated_at,
+        }, status=status.HTTP_200_OK)
 
     def put(self, request):
         config = MusicConfig.get_solo()
@@ -68,10 +82,6 @@ class AlbumViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
-        # Excluir álbumes obsoletos ficticios
-        Album.objects.filter(title__in=["Eclipse", "Ambar Vision", "Desierto de Cristal", "Sinfonías de Ámbar"]).delete()
-        Track.objects.filter(preview_url__icontains="soundhelix.com").delete()
-
         queryset = Album.objects.exclude(title__in=["Eclipse", "Ambar Vision", "Desierto de Cristal", "Sinfonías de Ámbar"])
         if not queryset.exists():
             logger.info("[MUSIC/ALBUMS] No se encontraron álbumes válidos en BD. Iniciando sincronización por defecto.")
@@ -96,11 +106,12 @@ class TrackViewSet(viewsets.ModelViewSet):
 
 class SyncPlatformMusicView(APIView):
     """Endpoint para sincronización e ingesta multi-plataforma (Spotify, iTunes, YouTube, Amazon)."""
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [permissions.IsAdminUser]
+    throttle_classes = [MusicSyncThrottle]
 
     def post(self, request):
         query = request.data.get('query', 'Ms Ambar')
-        logger.info(f"[MUSIC/SYNC] Petición recibida en /api/music/sync/ para la consulta: '{query}'")
+        logger.info(f"[MUSIC/SYNC] Petición recibida en /api/music/sync/ para la consulta: '{query}' por usuario ID={getattr(request.user, 'id', None)}")
         synced_album = MusicIngestionService.sync_platform_metadata(query)
         if synced_album:
             serializer = AlbumSerializer(synced_album)
@@ -115,9 +126,48 @@ class SyncPlatformMusicView(APIView):
 
 class ApiHealthcheckView(APIView):
     """Endpoint para verificar la validez y estado operativo de las credenciales de API de música."""
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [permissions.IsAdminUser]
 
     def get(self, request):
         health = MusicIngestionService.check_api_health()
         return Response(health, status=status.HTTP_200_OK)
+
+
+class SpotifyOAuthUrlView(APIView):
+    """Genera URL de autorización OAuth de Spotify con state anti-CSRF para administradores."""
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        state = secrets.token_urlsafe(32)
+        cache.set(f"spotify_oauth_state:{state}", str(request.user.id), 600)
+        try:
+            url = MusicIngestionService.build_spotify_oauth_authorize_url(state)
+            return Response({"url": url, "state": state}, status=status.HTTP_200_OK)
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class SpotifyOAuthCallbackView(APIView):
+    """Intercambia el authorization code de Spotify por token OAuth de forma segura en backend."""
+    permission_classes = [permissions.IsAdminUser]
+    throttle_classes = [MusicSyncThrottle]
+
+    def post(self, request):
+        code = (request.data.get("code") or "").strip()
+        state = (request.data.get("state") or "").strip()
+        if not code or not state:
+            return Response({"error": "Parámetros 'code' y 'state' requeridos."}, status=status.HTTP_400_BAD_REQUEST)
+
+        state_key = f"spotify_oauth_state:{state}"
+        expected_user_id = cache.get(state_key)
+        cache.delete(state_key)
+        if not expected_user_id or str(expected_user_id) != str(request.user.id):
+            return Response({"error": "Estado OAuth inválido o expirado."}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            result = MusicIngestionService.exchange_spotify_oauth_code(code)
+            return Response(result, status=status.HTTP_200_OK)
+        except Exception as exc:
+            logger.error(f"[MUSIC/OAUTH] Error en callback de Spotify: {exc}")
+            return Response({"error": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
 
