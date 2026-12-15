@@ -2123,7 +2123,7 @@ export default function AdminDashboard() {
   };
 
   const handleCampaignTestSend = async (id: number) => {
-    const defaultEmail = user?.email || 'promociones@msambar.com';
+    const defaultEmail = clientProfile?.email || 'promociones@msambar.com';
     const targetEmail = window.prompt('Ingresa el correo destinatario para la prueba:', defaultEmail);
     if (!targetEmail || !targetEmail.trim()) return;
     setTestingCampaignId(id);
