@@ -358,7 +358,7 @@ export default function AdminDashboard() {
     if (events.length === 0) {
       api.get('/tickets/events/').then(res => {
         if (Array.isArray(res.data)) setEvents(res.data);
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     try {
@@ -3535,7 +3535,7 @@ export default function AdminDashboard() {
                     onRefreshOrders={() => {
                       api.get('/dashboard/orders/').then(res => {
                         if (Array.isArray(res.data)) setOrders(res.data);
-                      }).catch(() => {});
+                      }).catch(() => { });
                     }}
                   />
                 </motion.div>
@@ -3565,8 +3565,8 @@ export default function AdminDashboard() {
                       <button
                         onClick={() => setMusicTabSubTab('credentials')}
                         className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${musicTabSubTab === 'credentials'
-                            ? 'bg-amber-honey text-[#1E2B22] shadow-md'
-                            : 'text-[#F4F6F0]/60 hover:text-white'
+                          ? 'bg-amber-honey text-[#1E2B22] shadow-md'
+                          : 'text-[#F4F6F0]/60 hover:text-white'
                           }`}
                       >
                         Credenciales API
@@ -3574,8 +3574,8 @@ export default function AdminDashboard() {
                       <button
                         onClick={() => setMusicTabSubTab('playlists')}
                         className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${musicTabSubTab === 'playlists'
-                            ? 'bg-amber-honey text-[#1E2B22] shadow-md'
-                            : 'text-[#F4F6F0]/60 hover:text-white'
+                          ? 'bg-amber-honey text-[#1E2B22] shadow-md'
+                          : 'text-[#F4F6F0]/60 hover:text-white'
                           }`}
                       >
                         Listas & Widgets ({musicPlaylists.length})
@@ -3877,9 +3877,9 @@ export default function AdminDashboard() {
                                   </td>
                                   <td className="p-4">
                                     <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${pl.platform === 'spotify' ? 'bg-[#1DB954]/20 text-[#1DB954] border border-[#1DB954]/40' :
-                                        pl.platform === 'youtube' ? 'bg-red-600/20 text-red-400 border border-red-500/40' :
-                                          pl.platform === 'apple_music' ? 'bg-pink-600/20 text-pink-400 border border-pink-500/40' :
-                                            'bg-cyan-600/20 text-cyan-400 border border-cyan-500/40'
+                                      pl.platform === 'youtube' ? 'bg-red-600/20 text-red-400 border border-red-500/40' :
+                                        pl.platform === 'apple_music' ? 'bg-pink-600/20 text-pink-400 border border-pink-500/40' :
+                                          'bg-cyan-600/20 text-cyan-400 border border-cyan-500/40'
                                       }`}>
                                       {pl.platform}
                                     </span>
@@ -4229,544 +4229,544 @@ export default function AdminDashboard() {
 
                     {/* stat cards (Grid 1 to 4 cols) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                    <StatCard
-                      title="Ingresos del Período"
-                      value={formatCurrency(financials?.gross_sales)}
-                      icon={<DollarSign className="text-amber-400" />}
-                      color="amber"
-                      detail="Ventas del Período: Taquilla + Tienda 🔍"
-                      onClick={() => fetchUnitData('tickets', 'Ingresos del Período - Auditoría de Boletos')}
-                    />
-                    <StatCard
-                      title="Ventas del Período (Tickets)"
-                      value={formatCurrency(financials?.ticket_sales)}
-                      icon={<TicketIcon className="text-amber-300" />}
-                      color="gold"
-                      detail={`Boletos: ${tickets?.total_sold ?? 0} vendidos en el período 🔍`}
-                      onClick={() => fetchUnitData('tickets', 'Ventas del Período (Tickets Unitarios)')}
-                    />
-                    <StatCard
-                      title="Ventas del Período (Tienda)"
-                      value={formatCurrency(financials?.shop_sales)}
-                      icon={<ShoppingBag className="text-amber-500" />}
-                      color="honey"
-                      detail={`Pedidos: ${shop?.total_orders ?? 0} completados en el período 🔍`}
-                      onClick={() => fetchUnitData('orders', 'Ventas del Período (Pedidos Unitarios)')}
-                    />
-                    <StatCard
-                      title="Gastos del Período"
-                      value={formatCurrency(financials?.total_expenses)}
-                      icon={<TrendingDown className="text-red-400" />}
-                      color="honey"
-                      detail="Gastos registrados en el período 🔍"
-                      onClick={() => fetchUnitData('expenses', 'Gastos Operativos del Período')}
-                    />
-                    <StatCard
-                      title="Beneficio Neto del Período"
-                      value={formatCurrency(financials?.net_profit)}
-                      icon={<Landmark className="text-green-400" />}
-                      color="amber"
-                      detail="Ingresos del período libres de gastos 🔍"
-                      onClick={() => fetchUnitData('tickets', 'Beneficio Neto del Período - Auditoría')}
-                    />
-                    <StatCard
-                      title="Upgrades M&G"
-                      value={tickets?.mg_upgrades ?? 0}
-                      icon={<Users className="text-yellow-400" />}
-                      color="yellow"
-                      detail={`Ingreso M&G: ${formatCurrency(financials?.mg_revenue)} 🔍`}
-                      onClick={() => fetchUnitData('mg_upgrades', 'Upgrades Meet & Greet Unitarios')}
-                    />
-                    <StatCard
-                      title="Nuevos Registros"
-                      value={stats?.users?.new_users ?? 0}
-                      icon={<UserCheck className="text-cyan-400" />}
-                      color="gold"
-                      detail={`Total Registrados: ${stats?.users?.total_users ?? 0} usuarios 🔍`}
-                      onClick={() => fetchUnitData('users', 'Auditoría de Nuevos Usuarios Registrados')}
-                    />
-                  </div>
+                      <StatCard
+                        title="Ingresos del Período"
+                        value={formatCurrency(financials?.gross_sales)}
+                        icon={<DollarSign className="text-amber-400" />}
+                        color="amber"
+                        detail="Ventas del Período: Taquilla + Tienda 🔍"
+                        onClick={() => fetchUnitData('tickets', 'Ingresos del Período - Auditoría de Boletos')}
+                      />
+                      <StatCard
+                        title="Ventas del Período (Tickets)"
+                        value={formatCurrency(financials?.ticket_sales)}
+                        icon={<TicketIcon className="text-amber-300" />}
+                        color="gold"
+                        detail={`Boletos: ${tickets?.total_sold ?? 0} vendidos en el período 🔍`}
+                        onClick={() => fetchUnitData('tickets', 'Ventas del Período (Tickets Unitarios)')}
+                      />
+                      <StatCard
+                        title="Ventas del Período (Tienda)"
+                        value={formatCurrency(financials?.shop_sales)}
+                        icon={<ShoppingBag className="text-amber-500" />}
+                        color="honey"
+                        detail={`Pedidos: ${shop?.total_orders ?? 0} completados en el período 🔍`}
+                        onClick={() => fetchUnitData('orders', 'Ventas del Período (Pedidos Unitarios)')}
+                      />
+                      <StatCard
+                        title="Gastos del Período"
+                        value={formatCurrency(financials?.total_expenses)}
+                        icon={<TrendingDown className="text-red-400" />}
+                        color="honey"
+                        detail="Gastos registrados en el período 🔍"
+                        onClick={() => fetchUnitData('expenses', 'Gastos Operativos del Período')}
+                      />
+                      <StatCard
+                        title="Beneficio Neto del Período"
+                        value={formatCurrency(financials?.net_profit)}
+                        icon={<Landmark className="text-green-400" />}
+                        color="amber"
+                        detail="Ingresos del período libres de gastos 🔍"
+                        onClick={() => fetchUnitData('tickets', 'Beneficio Neto del Período - Auditoría')}
+                      />
+                      <StatCard
+                        title="Upgrades M&G"
+                        value={tickets?.mg_upgrades ?? 0}
+                        icon={<Users className="text-yellow-400" />}
+                        color="yellow"
+                        detail={`Ingreso M&G: ${formatCurrency(financials?.mg_revenue)} 🔍`}
+                        onClick={() => fetchUnitData('mg_upgrades', 'Upgrades Meet & Greet Unitarios')}
+                      />
+                      <StatCard
+                        title="Nuevos Registros"
+                        value={stats?.users?.new_users ?? 0}
+                        icon={<UserCheck className="text-cyan-400" />}
+                        color="gold"
+                        detail={`Total Registrados: ${stats?.users?.total_users ?? 0} usuarios 🔍`}
+                        onClick={() => fetchUnitData('users', 'Auditoría de Nuevos Usuarios Registrados')}
+                      />
+                    </div>
 
-                  {/* Charts and Operations grid */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    {/* Charts and Operations grid */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-                    {/* SVG Interactive Multi-type Area/Bar/Line/Donut Chart */}
-                    <div className="lg:col-span-2 amber-glass border border-white/10 p-6 rounded-[2rem] shadow-lg shadow-black/20 flex flex-col justify-between">
-                      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-6">
-                        <div>
-                          <h3 className="text-lg font-black uppercase italic tracking-tight flex items-center gap-2 text-[#F4F6F0]">
-                            <TrendingUp size={18} className="text-amber-honey" /> Analytics de Ventas: {chartPeriod === 'monthly' ? 'Mensual' : chartPeriod === 'weekly' ? 'Semanal' : chartPeriod === 'event' ? 'Por Evento' : 'Diario'}
-                          </h3>
-                          <p className="text-[#F4F6F0]/50 text-[10px] font-bold uppercase tracking-widest mt-1">
-                            Ms. Ámbar • Haz clic en un periodo para ver su desglose en detalle (Drill-Down)
-                          </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Granularity Selector */}
-                          <div className="bg-black/60 p-1 rounded-xl border border-white/10 flex items-center gap-1 backdrop-blur-md">
-                            <button
-                              type="button"
-                              onClick={() => { setChartPeriod('daily'); setHoveredPoint(null); }}
-                              className={cn(
-                                "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer",
-                                chartPeriod === 'daily' ? "bg-amber-honey text-black shadow-md shadow-amber-honey/20" : "text-[#F4F6F0]/60 hover:text-white"
-                              )}
-                            >
-                              Diario
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => { setChartPeriod('weekly'); setHoveredPoint(null); }}
-                              className={cn(
-                                "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer",
-                                chartPeriod === 'weekly' ? "bg-amber-honey text-black shadow-md shadow-amber-honey/20" : "text-[#F4F6F0]/60 hover:text-white"
-                              )}
-                            >
-                              Semanal
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => { setChartPeriod('monthly'); setHoveredPoint(null); }}
-                              className={cn(
-                                "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer",
-                                chartPeriod === 'monthly' ? "bg-amber-honey text-black shadow-md shadow-amber-honey/20" : "text-[#F4F6F0]/60 hover:text-white"
-                              )}
-                            >
-                              Mensual
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => { setChartPeriod('event'); setHoveredPoint(null); }}
-                              className={cn(
-                                "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer",
-                                chartPeriod === 'event' ? "bg-amber-honey text-black shadow-md shadow-amber-honey/20" : "text-[#F4F6F0]/60 hover:text-white"
-                              )}
-                            >
-                              Por Evento
-                            </button>
+                      {/* SVG Interactive Multi-type Area/Bar/Line/Donut Chart */}
+                      <div className="lg:col-span-2 amber-glass border border-white/10 p-6 rounded-[2rem] shadow-lg shadow-black/20 flex flex-col justify-between">
+                        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-6">
+                          <div>
+                            <h3 className="text-lg font-black uppercase italic tracking-tight flex items-center gap-2 text-[#F4F6F0]">
+                              <TrendingUp size={18} className="text-amber-honey" /> Analytics de Ventas: {chartPeriod === 'monthly' ? 'Mensual' : chartPeriod === 'weekly' ? 'Semanal' : chartPeriod === 'event' ? 'Por Evento' : 'Diario'}
+                            </h3>
+                            <p className="text-[#F4F6F0]/50 text-[10px] font-bold uppercase tracking-widest mt-1">
+                              Ms. Ámbar • Haz clic en un periodo para ver su desglose en detalle (Drill-Down)
+                            </p>
                           </div>
 
-                          {/* Chart Type Selector */}
-                          <div className="bg-black/60 p-1 rounded-xl border border-white/10 flex items-center gap-1 backdrop-blur-md">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {/* Granularity Selector */}
+                            <div className="bg-black/60 p-1 rounded-xl border border-white/10 flex items-center gap-1 backdrop-blur-md">
+                              <button
+                                type="button"
+                                onClick={() => { setChartPeriod('daily'); setHoveredPoint(null); }}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer",
+                                  chartPeriod === 'daily' ? "bg-amber-honey text-black shadow-md shadow-amber-honey/20" : "text-[#F4F6F0]/60 hover:text-white"
+                                )}
+                              >
+                                Diario
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setChartPeriod('weekly'); setHoveredPoint(null); }}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer",
+                                  chartPeriod === 'weekly' ? "bg-amber-honey text-black shadow-md shadow-amber-honey/20" : "text-[#F4F6F0]/60 hover:text-white"
+                                )}
+                              >
+                                Semanal
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setChartPeriod('monthly'); setHoveredPoint(null); }}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer",
+                                  chartPeriod === 'monthly' ? "bg-amber-honey text-black shadow-md shadow-amber-honey/20" : "text-[#F4F6F0]/60 hover:text-white"
+                                )}
+                              >
+                                Mensual
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setChartPeriod('event'); setHoveredPoint(null); }}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer",
+                                  chartPeriod === 'event' ? "bg-amber-honey text-black shadow-md shadow-amber-honey/20" : "text-[#F4F6F0]/60 hover:text-white"
+                                )}
+                              >
+                                Por Evento
+                              </button>
+                            </div>
+
+                            {/* Chart Type Selector */}
+                            <div className="bg-black/60 p-1 rounded-xl border border-white/10 flex items-center gap-1 backdrop-blur-md">
+                              <button
+                                type="button"
+                                onClick={() => setChartType('area')}
+                                className={cn(
+                                  "p-1.5 rounded-lg text-xs transition-all cursor-pointer",
+                                  chartType === 'area' ? "bg-amber-honey text-black" : "text-[#F4F6F0]/60 hover:text-white"
+                                )}
+                                title="Área con Degradado"
+                              >
+                                <TrendingUp size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setChartType('line')}
+                                className={cn(
+                                  "p-1.5 rounded-lg text-xs transition-all cursor-pointer",
+                                  chartType === 'line' ? "bg-amber-honey text-black" : "text-[#F4F6F0]/60 hover:text-white"
+                                )}
+                                title="Línea Suave"
+                              >
+                                <Activity size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setChartType('bar')}
+                                className={cn(
+                                  "p-1.5 rounded-lg text-xs transition-all cursor-pointer",
+                                  chartType === 'bar' ? "bg-amber-honey text-black" : "text-[#F4F6F0]/60 hover:text-white"
+                                )}
+                                title="Gráfico de Barras"
+                              >
+                                <BarChart2 size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setChartType('donut')}
+                                className={cn(
+                                  "p-1.5 rounded-lg text-xs transition-all cursor-pointer",
+                                  chartType === 'donut' ? "bg-amber-honey text-black" : "text-[#F4F6F0]/60 hover:text-white"
+                                )}
+                                title="Gráfico de Rosca (Donut)"
+                              >
+                                <PieChart size={14} />
+                              </button>
+                            </div>
+
+                            {/* Fullscreen Modal Toggle Button */}
                             <button
                               type="button"
-                              onClick={() => setChartType('area')}
-                              className={cn(
-                                "p-1.5 rounded-lg text-xs transition-all cursor-pointer",
-                                chartType === 'area' ? "bg-amber-honey text-black" : "text-[#F4F6F0]/60 hover:text-white"
-                              )}
-                              title="Área con Degradado"
+                              onClick={() => setIsFullscreenChartOpen(true)}
+                              className="bg-amber-honey/20 border border-amber-honey/40 hover:bg-amber-honey hover:text-[#1E2B22] text-amber-honey px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
                             >
-                              <TrendingUp size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setChartType('line')}
-                              className={cn(
-                                "p-1.5 rounded-lg text-xs transition-all cursor-pointer",
-                                chartType === 'line' ? "bg-amber-honey text-black" : "text-[#F4F6F0]/60 hover:text-white"
-                              )}
-                              title="Línea Suave"
-                            >
-                              <Activity size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setChartType('bar')}
-                              className={cn(
-                                "p-1.5 rounded-lg text-xs transition-all cursor-pointer",
-                                chartType === 'bar' ? "bg-amber-honey text-black" : "text-[#F4F6F0]/60 hover:text-white"
-                              )}
-                              title="Gráfico de Barras"
-                            >
-                              <BarChart2 size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setChartType('donut')}
-                              className={cn(
-                                "p-1.5 rounded-lg text-xs transition-all cursor-pointer",
-                                chartType === 'donut' ? "bg-amber-honey text-black" : "text-[#F4F6F0]/60 hover:text-white"
-                              )}
-                              title="Gráfico de Rosca (Donut)"
-                            >
-                              <PieChart size={14} />
+                              <Maximize2 size={12} /> Expandir
                             </button>
                           </div>
-
-                          {/* Fullscreen Modal Toggle Button */}
-                          <button
-                            type="button"
-                            onClick={() => setIsFullscreenChartOpen(true)}
-                            className="bg-amber-honey/20 border border-amber-honey/40 hover:bg-amber-honey hover:text-[#1E2B22] text-amber-honey px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
-                          >
-                            <Maximize2 size={12} /> Expandir
-                          </button>
                         </div>
-                      </div>
 
-                      {chartType === 'donut' ? (
-                        /* Donut / Breakdown Visualization */
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center py-4">
-                          <div className="relative w-48 h-48 mx-auto flex items-center justify-center">
-                            <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
-                              {(() => {
-                                let accumulatedPercent = 0;
-                                const colors = ['#E5A93B', '#F59E0B', '#10B981', '#EF4444'];
-                                return breakdownData.map((item: any, idx: number) => {
-                                  const startAngle = (accumulatedPercent / 100) * 360;
-                                  accumulatedPercent += item.percentage || 0;
-                                  const endAngle = (accumulatedPercent / 100) * 360;
-                                  const strokeDasharray = `${item.percentage * 2.83} 283`;
-                                  const strokeDashoffset = -((startAngle / 360) * 283);
+                        {chartType === 'donut' ? (
+                          /* Donut / Breakdown Visualization */
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center py-4">
+                            <div className="relative w-48 h-48 mx-auto flex items-center justify-center">
+                              <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
+                                {(() => {
+                                  let accumulatedPercent = 0;
+                                  const colors = ['#E5A93B', '#F59E0B', '#10B981', '#EF4444'];
+                                  return breakdownData.map((item: any, idx: number) => {
+                                    const startAngle = (accumulatedPercent / 100) * 360;
+                                    accumulatedPercent += item.percentage || 0;
+                                    const endAngle = (accumulatedPercent / 100) * 360;
+                                    const strokeDasharray = `${item.percentage * 2.83} 283`;
+                                    const strokeDashoffset = -((startAngle / 360) * 283);
 
-                                  return (
-                                    <circle
-                                      key={idx}
-                                      cx="50"
-                                      cy="50"
-                                      r="40"
-                                      fill="transparent"
-                                      stroke={colors[idx % colors.length]}
-                                      strokeWidth="14"
-                                      strokeDasharray={strokeDasharray}
-                                      strokeDashoffset={strokeDashoffset}
-                                      className="transition-all hover:opacity-80 cursor-pointer"
-                                      onClick={() => setDrillDownData(item)}
-                                    />
-                                  );
-                                });
-                              })()}
-                            </svg>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                              <span className="text-[9px] text-[#F4F6F0]/50 uppercase font-black tracking-widest">Total Bruto</span>
-                              <span className="text-sm font-black text-amber-honey font-mono">${financials?.gross_sales?.toLocaleString()}</span>
+                                    return (
+                                      <circle
+                                        key={idx}
+                                        cx="50"
+                                        cy="50"
+                                        r="40"
+                                        fill="transparent"
+                                        stroke={colors[idx % colors.length]}
+                                        strokeWidth="14"
+                                        strokeDasharray={strokeDasharray}
+                                        strokeDashoffset={strokeDashoffset}
+                                        className="transition-all hover:opacity-80 cursor-pointer"
+                                        onClick={() => setDrillDownData(item)}
+                                      />
+                                    );
+                                  });
+                                })()}
+                              </svg>
+                              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                                <span className="text-[9px] text-[#F4F6F0]/50 uppercase font-black tracking-widest">Total Bruto</span>
+                                <span className="text-sm font-black text-amber-honey font-mono">${financials?.gross_sales?.toLocaleString()}</span>
+                              </div>
+                            </div>
+
+                            <div className="space-y-3">
+                              {breakdownData.map((item: any, idx: number) => {
+                                const colors = ['bg-amber-400', 'bg-amber-500', 'bg-emerald-500', 'bg-red-500'];
+                                return (
+                                  <div
+                                    key={idx}
+                                    onClick={() => setDrillDownData(item)}
+                                    className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl flex items-center justify-between transition-all cursor-pointer"
+                                  >
+                                    <div className="flex items-center gap-2.5">
+                                      <span className={`w-3 h-3 rounded-full ${colors[idx % colors.length]}`} />
+                                      <span className="text-xs font-bold text-[#F4F6F0]">{item.category}</span>
+                                    </div>
+                                    <div className="text-right font-mono">
+                                      <span className="text-xs font-black text-amber-honey">${item.amount?.toLocaleString()}</span>
+                                      <span className="text-[9px] text-[#F4F6F0]/40 block">{item.percentage}%</span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
                             </div>
                           </div>
+                        ) : (
+                          /* Line, Area, or Bar Visualization */
+                          <div className="relative w-full h-[320px] sm:h-[360px]">
+                            <svg
+                              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                              preserveAspectRatio="none"
+                              className="w-full h-full overflow-visible select-none cursor-crosshair touch-none"
+                              onMouseLeave={() => setHoveredPoint(null)}
+                              onTouchEnd={() => setHoveredPoint(null)}
+                            >
+                              <defs>
+                                <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="0%" stopColor="#E5A93B" stopOpacity="0.30" />
+                                  <stop offset="100%" stopColor="#E5A93B" stopOpacity="0.00" />
+                                </linearGradient>
+                              </defs>
 
-                          <div className="space-y-3">
-                            {breakdownData.map((item: any, idx: number) => {
-                              const colors = ['bg-amber-400', 'bg-amber-500', 'bg-emerald-500', 'bg-red-500'];
-                              return (
-                                <div
-                                  key={idx}
-                                  onClick={() => setDrillDownData(item)}
-                                  className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl flex items-center justify-between transition-all cursor-pointer"
-                                >
-                                  <div className="flex items-center gap-2.5">
-                                    <span className={`w-3 h-3 rounded-full ${colors[idx % colors.length]}`} />
-                                    <span className="text-xs font-bold text-[#F4F6F0]">{item.category}</span>
-                                  </div>
-                                  <div className="text-right font-mono">
-                                    <span className="text-xs font-black text-amber-honey">${item.amount?.toLocaleString()}</span>
-                                    <span className="text-[9px] text-[#F4F6F0]/40 block">{item.percentage}%</span>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ) : (
-                        /* Line, Area, or Bar Visualization */
-                        <div className="relative w-full h-[320px] sm:h-[360px]">
-                          <svg
-                            viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                            preserveAspectRatio="none"
-                            className="w-full h-full overflow-visible select-none cursor-crosshair touch-none"
-                            onMouseLeave={() => setHoveredPoint(null)}
-                            onTouchEnd={() => setHoveredPoint(null)}
-                          >
-                            <defs>
-                              <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#E5A93B" stopOpacity="0.30" />
-                                <stop offset="100%" stopColor="#E5A93B" stopOpacity="0.00" />
-                              </linearGradient>
-                            </defs>
-
-                            {[0, 0.25, 0.5, 0.75, 1.0].map((ratio, idx) => {
-                              const y = paddingTop + innerHeight * (1 - ratio);
-                              const val = maxVal * ratio;
-                              return (
-                                <g key={idx}>
-                                  <line x1={paddingLeft} y1={y} x2={chartWidth - paddingRight} y2={y} stroke="#ffffff" strokeOpacity="0.08" strokeDasharray="4 4" />
-                                  <text x={paddingLeft - 8} y={y + 4} fill="#F4F6F0" fillOpacity="0.4" fontSize="9" fontWeight="bold" textAnchor="end">${Math.round(val)}</text>
-                                </g>
-                              );
-                            })}
-
-                            {/* X-Axis labels */}
-                            {points.filter((_: any, idx: number) => {
-                              const step = chartPeriod === 'monthly' ? 2 : chartPeriod === 'weekly' ? 2 : 5;
-                              return idx % step === 0 || idx === points.length - 1;
-                            }).map((p: any, idx: number) => {
-                              const isLast = p.data.date === points[points.length - 1]?.data?.date;
-                              return (
-                                <text
-                                  key={idx}
-                                  x={p.x}
-                                  y={paddingTop + innerHeight + 18}
-                                  fill={isLast ? "#E5A93B" : "#F4F6F0"}
-                                  fillOpacity={isLast ? "0.9" : "0.4"}
-                                  fontSize="9"
-                                  fontWeight={isLast ? "black" : "bold"}
-                                  textAnchor="middle"
-                                >
-                                  {isLast && chartPeriod === 'daily' ? "Hoy" : (p.data.event_title || p.data.date)}
-                                </text>
-                              );
-                            })}
-
-                            {chartType === 'bar' ? (
-                              /* Column Bar Rendering */
-                              points.map((p: any, idx: number) => {
-                                const barW = Math.max(8, (innerWidth / points.length) * 0.55);
-                                const barH = paddingTop + innerHeight - p.y;
+                              {[0, 0.25, 0.5, 0.75, 1.0].map((ratio, idx) => {
+                                const y = paddingTop + innerHeight * (1 - ratio);
+                                const val = maxVal * ratio;
                                 return (
-                                  <g key={idx} className="cursor-pointer" onClick={() => setDrillDownData(p.data)}>
-                                    <rect
-                                      x={p.x - barW / 2}
-                                      y={p.y}
-                                      width={barW}
-                                      height={barH}
-                                      rx="4"
-                                      fill="#E5A93B"
-                                      fillOpacity={hoveredPoint?.date === p.data.date ? "1" : "0.85"}
-                                      className="transition-all hover:fill-amber-gold"
-                                    />
+                                  <g key={idx}>
+                                    <line x1={paddingLeft} y1={y} x2={chartWidth - paddingRight} y2={y} stroke="#ffffff" strokeOpacity="0.08" strokeDasharray="4 4" />
+                                    <text x={paddingLeft - 8} y={y + 4} fill="#F4F6F0" fillOpacity="0.4" fontSize="9" fontWeight="bold" textAnchor="end">${Math.round(val)}</text>
                                   </g>
                                 );
-                              })
-                            ) : (
-                              /* Area and Line Rendering */
-                              <>
-                                {chartType === 'area' && areaPath && <path d={areaPath} fill="url(#salesGradient)" />}
-                                {linePath && <path d={linePath} fill="none" stroke="#E5A93B" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />}
-                              </>
-                            )}
+                              })}
 
-                            {/* Clickable Hover & Touch Hit Zones */}
-                            {points.map((p: any, idx: number) => {
-                              const step = points.length > 1 ? innerWidth / (points.length - 1) : innerWidth;
-                              const rectX = idx === 0 ? paddingLeft - 10 : p.x - step / 2;
-                              const rectW = idx === 0 ? step / 2 + 10 : idx === points.length - 1 ? step / 2 + 15 : step;
-                              return (
-                                <rect
-                                  key={`hit-zone-${idx}`}
-                                  x={rectX}
-                                  y={paddingTop}
-                                  width={rectW}
-                                  height={innerHeight}
-                                  fill="transparent"
-                                  className="cursor-pointer"
-                                  onClick={() => setDrillDownData(p.data)}
-                                  onMouseEnter={() => setHoveredPoint({ ...p.data, x: p.x, y: p.y })}
-                                  onMouseMove={() => setHoveredPoint({ ...p.data, x: p.x, y: p.y })}
-                                  onTouchStart={() => setHoveredPoint({ ...p.data, x: p.x, y: p.y })}
-                                  onTouchMove={() => setHoveredPoint({ ...p.data, x: p.x, y: p.y })}
-                                />
-                              );
-                            })}
+                              {/* X-Axis labels */}
+                              {points.filter((_: any, idx: number) => {
+                                const step = chartPeriod === 'monthly' ? 2 : chartPeriod === 'weekly' ? 2 : 5;
+                                return idx % step === 0 || idx === points.length - 1;
+                              }).map((p: any, idx: number) => {
+                                const isLast = p.data.date === points[points.length - 1]?.data?.date;
+                                return (
+                                  <text
+                                    key={idx}
+                                    x={p.x}
+                                    y={paddingTop + innerHeight + 18}
+                                    fill={isLast ? "#E5A93B" : "#F4F6F0"}
+                                    fillOpacity={isLast ? "0.9" : "0.4"}
+                                    fontSize="9"
+                                    fontWeight={isLast ? "black" : "bold"}
+                                    textAnchor="middle"
+                                  >
+                                    {isLast && chartPeriod === 'daily' ? "Hoy" : (p.data.event_title || p.data.date)}
+                                  </text>
+                                );
+                              })}
 
-                            {/* Active Point Indicator */}
-                            {activePoint && chartType !== 'bar' && (
-                              <g className="pointer-events-none">
-                                <line x1={activePoint.x} y1={paddingTop} x2={activePoint.x} y2={paddingTop + innerHeight} stroke="#E5A93B" strokeOpacity="0.4" strokeDasharray="4 4" strokeWidth="1.5" />
-                                <circle cx={activePoint.x} cy={activePoint.y} r="8" fill="#E5A93B" fillOpacity="0.35" className="animate-pulse" />
-                                <circle cx={activePoint.x} cy={activePoint.y} r="4.5" fill="#E5A93B" stroke="#ffffff" strokeWidth="2" />
-                              </g>
-                            )}
-                          </svg>
+                              {chartType === 'bar' ? (
+                                /* Column Bar Rendering */
+                                points.map((p: any, idx: number) => {
+                                  const barW = Math.max(8, (innerWidth / points.length) * 0.55);
+                                  const barH = paddingTop + innerHeight - p.y;
+                                  return (
+                                    <g key={idx} className="cursor-pointer" onClick={() => setDrillDownData(p.data)}>
+                                      <rect
+                                        x={p.x - barW / 2}
+                                        y={p.y}
+                                        width={barW}
+                                        height={barH}
+                                        rx="4"
+                                        fill="#E5A93B"
+                                        fillOpacity={hoveredPoint?.date === p.data.date ? "1" : "0.85"}
+                                        className="transition-all hover:fill-amber-gold"
+                                      />
+                                    </g>
+                                  );
+                                })
+                              ) : (
+                                /* Area and Line Rendering */
+                                <>
+                                  {chartType === 'area' && areaPath && <path d={areaPath} fill="url(#salesGradient)" />}
+                                  {linePath && <path d={linePath} fill="none" stroke="#E5A93B" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />}
+                                </>
+                              )}
 
-                          {/* Floating Glassmorphic Tooltip */}
-                          <AnimatePresence>
-                            {activePoint && (
-                              <motion.div
-                                key={`tooltip-${activePoint.date}`}
-                                initial={{ opacity: 0, scale: 0.92, y: 5 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.92, y: 5 }}
-                                transition={{ duration: 0.12, ease: 'easeOut' }}
-                                style={{
-                                  position: 'absolute',
-                                  left: `${Math.min(88, Math.max(12, (activePoint.x / chartWidth) * 100))}%`,
-                                  top: `${Math.max(4, Math.min(75, (activePoint.y / chartHeight) * 100 - 10))}%`,
-                                  transform: 'translate(-50%, -100%)',
-                                }}
-                                className="pointer-events-none z-[100] bg-[#0B0F0D]/95 border border-amber-honey/40 px-3.5 py-2.5 rounded-2xl flex flex-col gap-1 shadow-2xl shadow-black/60 min-w-[140px] text-center backdrop-blur-md"
-                              >
-                                <div className="flex items-center justify-between gap-2 pb-1 border-b border-white/10">
-                                  <span className="text-[9px] text-[#F4F6F0]/60 font-black uppercase tracking-wider">
-                                    {activePoint.event_title || (activePoint.date === points[points.length - 1]?.data?.date ? 'Hoy' : activePoint.date)}
-                                  </span>
-                                  <span className="text-[10px] font-black text-amber-honey font-mono">
-                                    ${activePoint.total?.toLocaleString() || activePoint.ticket_revenue?.toLocaleString()} MXN
-                                  </span>
-                                </div>
-                                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[8px] font-bold text-left pt-0.5">
-                                  <span className="text-[#F4F6F0]/70 flex items-center gap-1">🎫 Taquilla:</span>
-                                  <span className="text-right text-emerald-400 font-mono">${(activePoint.tickets || activePoint.ticket_revenue || 0).toLocaleString()}</span>
-                                  <span className="text-[#F4F6F0]/70 flex items-center gap-1">🛍️ Tienda:</span>
-                                  <span className="text-right text-cyan-400 font-mono">${(activePoint.shop || 0).toLocaleString()}</span>
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
-                      )}
-                    </div>
+                              {/* Clickable Hover & Touch Hit Zones */}
+                              {points.map((p: any, idx: number) => {
+                                const step = points.length > 1 ? innerWidth / (points.length - 1) : innerWidth;
+                                const rectX = idx === 0 ? paddingLeft - 10 : p.x - step / 2;
+                                const rectW = idx === 0 ? step / 2 + 10 : idx === points.length - 1 ? step / 2 + 15 : step;
+                                return (
+                                  <rect
+                                    key={`hit-zone-${idx}`}
+                                    x={rectX}
+                                    y={paddingTop}
+                                    width={rectW}
+                                    height={innerHeight}
+                                    fill="transparent"
+                                    className="cursor-pointer"
+                                    onClick={() => setDrillDownData(p.data)}
+                                    onMouseEnter={() => setHoveredPoint({ ...p.data, x: p.x, y: p.y })}
+                                    onMouseMove={() => setHoveredPoint({ ...p.data, x: p.x, y: p.y })}
+                                    onTouchStart={() => setHoveredPoint({ ...p.data, x: p.x, y: p.y })}
+                                    onTouchMove={() => setHoveredPoint({ ...p.data, x: p.x, y: p.y })}
+                                  />
+                                );
+                              })}
 
-                    {/* Quick Operations */}
-                    <div className="amber-glass border border-white/10 p-6 rounded-[2rem] shadow-lg shadow-black/20 flex flex-col gap-4">
-                      <h3 className="text-lg font-black uppercase italic tracking-tight mb-2 flex items-center gap-2 text-[#F4F6F0]">
-                        <Layers size={18} className="text-amber-honey" /> Operaciones Rápidas
-                      </h3>
-                      <QuickActionBtn href="/designer" title="Diseñador de Mapas" desc="Editor de Seating Chart 2D" icon={<Layers size={18} />} />
-                      <QuickActionBtn href="/dashboard/scan-tickets" title="Escáner de Boletos" desc="Validar y registrar entradas en tiempo real" icon={<Camera size={18} />} />
-                      <QuickActionBtn href="/dashboard/performance" title="Monitor Core Web Vitals" desc="Tiempos del Servidor y Logs" icon={<Activity size={18} />} />
-                      <QuickActionBtn href="/admin/shop/product/" title="Catálogo de Productos" desc="Editar Stock de Mercancía" icon={<ShoppingBag size={18} />} external />
-                      <QuickActionBtn href="/admin/tickets/event/" title="Fechas & Conciertos" desc="Programar nuevos eventos" icon={<Ticket size={18} />} external />
-                      <div
-                        onClick={() => setActiveTab('theaters')}
-                        className="p-4 bg-white/5 border border-white/10 hover:border-amber-honey/30 hover:bg-amber-honey/[0.02] rounded-2xl shadow-md transition-all group flex items-center justify-between cursor-pointer"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="p-2.5 bg-white/5 rounded-xl group-hover:bg-amber-honey/10 group-hover:scale-105 transition-all text-[#F4F6F0]/60 group-hover:text-amber-honey">
-                            <MapPin size={18} />
+                              {/* Active Point Indicator */}
+                              {activePoint && chartType !== 'bar' && (
+                                <g className="pointer-events-none">
+                                  <line x1={activePoint.x} y1={paddingTop} x2={activePoint.x} y2={paddingTop + innerHeight} stroke="#E5A93B" strokeOpacity="0.4" strokeDasharray="4 4" strokeWidth="1.5" />
+                                  <circle cx={activePoint.x} cy={activePoint.y} r="8" fill="#E5A93B" fillOpacity="0.35" className="animate-pulse" />
+                                  <circle cx={activePoint.x} cy={activePoint.y} r="4.5" fill="#E5A93B" stroke="#ffffff" strokeWidth="2" />
+                                </g>
+                              )}
+                            </svg>
+
+                            {/* Floating Glassmorphic Tooltip */}
+                            <AnimatePresence>
+                              {activePoint && (
+                                <motion.div
+                                  key={`tooltip-${activePoint.date}`}
+                                  initial={{ opacity: 0, scale: 0.92, y: 5 }}
+                                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                                  exit={{ opacity: 0, scale: 0.92, y: 5 }}
+                                  transition={{ duration: 0.12, ease: 'easeOut' }}
+                                  style={{
+                                    position: 'absolute',
+                                    left: `${Math.min(88, Math.max(12, (activePoint.x / chartWidth) * 100))}%`,
+                                    top: `${Math.max(4, Math.min(75, (activePoint.y / chartHeight) * 100 - 10))}%`,
+                                    transform: 'translate(-50%, -100%)',
+                                  }}
+                                  className="pointer-events-none z-[100] bg-[#0B0F0D]/95 border border-amber-honey/40 px-3.5 py-2.5 rounded-2xl flex flex-col gap-1 shadow-2xl shadow-black/60 min-w-[140px] text-center backdrop-blur-md"
+                                >
+                                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-white/10">
+                                    <span className="text-[9px] text-[#F4F6F0]/60 font-black uppercase tracking-wider">
+                                      {activePoint.event_title || (activePoint.date === points[points.length - 1]?.data?.date ? 'Hoy' : activePoint.date)}
+                                    </span>
+                                    <span className="text-[10px] font-black text-amber-honey font-mono">
+                                      ${activePoint.total?.toLocaleString() || activePoint.ticket_revenue?.toLocaleString()} MXN
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[8px] font-bold text-left pt-0.5">
+                                    <span className="text-[#F4F6F0]/70 flex items-center gap-1">🎫 Taquilla:</span>
+                                    <span className="text-right text-emerald-400 font-mono">${(activePoint.tickets || activePoint.ticket_revenue || 0).toLocaleString()}</span>
+                                    <span className="text-[#F4F6F0]/70 flex items-center gap-1">🛍️ Tienda:</span>
+                                    <span className="text-right text-cyan-400 font-mono">${(activePoint.shop || 0).toLocaleString()}</span>
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
                           </div>
-                          <div>
-                            <h4 className="text-xs font-black uppercase tracking-wider text-[#F4F6F0] group-hover:text-amber-honey transition-colors">Gestión de Teatros</h4>
-                            <p className="text-[9px] uppercase tracking-widest text-[#F4F6F0]/40 group-hover:text-[#F4F6F0]/60 mt-0.5">Crear y administrar recintos</p>
-                          </div>
-                        </div>
-                        <ChevronRight size={14} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all text-amber-honey" />
-                      </div>
-
-                    </div>
-                  </div>
-
-                  {/* Separación de Contenedores: Ventas & Inteligencia vs Pauta Publicitaria (Ads) */}
-                  <div className="space-y-10 my-8">
-                    {/* Contenedor 1: Gráficas & Métricas Cruzadas de Ventas */}
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3">
-                        <span className="w-3 h-3 rounded-full bg-amber-400 animate-pulse"></span>
-                        <h2 className="text-xl font-black uppercase tracking-wider text-white">Inteligencia y Analítica Cruzada de Ventas</h2>
-                      </div>
-                      <CrossAnalyticsChart 
-                        data={stats?.charts?.daily_sales || []} 
-                      />
-                    </div>
-
-                    {/* Contenedor 2: Gráficas & Rendimiento de Pauta Publicitaria (Ads) */}
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3">
-                        <span className="w-3 h-3 rounded-full bg-purple-400 animate-pulse"></span>
-                        <h2 className="text-xl font-black uppercase tracking-wider text-white">Consolidado de Pauta Publicitaria (Google Ads & Meta Ads)</h2>
-                      </div>
-                      <AdsPerformanceWidget 
-                        adsData={stats?.ads || null}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Health and Products section */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <div className="amber-glass border border-white/10 p-6 rounded-[2rem] shadow-lg shadow-black/20">
-                      <h3 className="text-lg font-black uppercase italic tracking-tight mb-4 flex items-center gap-2 text-[#F4F6F0]">
-                        <Cpu size={18} className="text-amber-honey" /> Servidor y Base de Datos
-                      </h3>
-                      {sysMetrics ? (
-                        <div className="space-y-6">
-                          <div>
-                            <div className="flex justify-between text-xs font-bold uppercase tracking-wider mb-2 text-[#F4F6F0]">
-                              <span className="flex items-center gap-1 opacity-60"><Cpu size={12} /> Carga CPU ({sysMetrics.cpu?.cores} Núcleos)</span>
-                              <span className="text-amber-honey">{sysMetrics.cpu?.percent}%</span>
-                            </div>
-                            <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
-                              <div className="h-full bg-gradient-to-r from-amber-honey to-amber-500 transition-all duration-500" style={{ width: `${sysMetrics.cpu?.percent}%` }} />
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex justify-between text-xs font-bold uppercase tracking-wider mb-2 text-[#F4F6F0]">
-                              <span className="flex items-center gap-1 opacity-60"><Layers size={12} /> Memoria RAM</span>
-                              <span className="text-amber-honey">{sysMetrics.memory?.used_gb} / {sysMetrics.memory?.total_gb} GB</span>
-                            </div>
-                            <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
-                              <div className="h-full bg-gradient-to-r from-amber-honey to-amber-500 transition-all duration-500" style={{ width: `${sysMetrics.memory?.percent}%` }} />
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex justify-between text-xs font-bold uppercase tracking-wider mb-2 text-[#F4F6F0]">
-                              <span className="flex items-center gap-1 opacity-60"><HardDrive size={12} /> Almacenamiento SSD</span>
-                              <span className="text-amber-honey">{sysMetrics.disk?.used_gb?.toFixed(1)} / {sysMetrics.disk?.total_gb?.toFixed(1)} GB</span>
-                            </div>
-                            <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
-                              <div className="h-full bg-gradient-to-r from-amber-honey to-amber-500 transition-all duration-500" style={{ width: `${sysMetrics.disk?.percent}%` }} />
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-4 pt-2">
-                            <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-col justify-between">
-                              <span className="text-[10px] uppercase opacity-40 font-bold text-[#F4F6F0]/60">Base de Datos</span>
-                              <span className="text-sm font-black flex items-center gap-2 mt-2 text-[#F4F6F0]">
-                                <Database size={14} className={sysMetrics.database?.status === 'Conectado' ? 'text-green-400' : 'text-red-400'} />
-                                {sysMetrics.database?.status}
-                              </span>
-                            </div>
-                            <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-col justify-between">
-                              <span className="text-[10px] uppercase opacity-40 font-bold text-[#F4F6F0]/60">Uptime</span>
-                              <span className="text-[11px] font-mono font-bold truncate mt-2 text-amber-honey">{sysMetrics.system?.uptime || 'N/A'}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-[#F4F6F0]/20 text-xs py-8 text-center uppercase tracking-widest font-bold">Sin datos del sistema</p>
-                      )}
-                    </div>
-
-                    <div className="amber-glass border border-white/10 p-6 rounded-[2rem] shadow-lg shadow-black/20 lg:col-span-2">
-                      <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-lg font-black uppercase italic tracking-tight flex items-center gap-2 text-[#F4F6F0]">
-                          <ShoppingBag size={18} className="text-amber-honey" /> Inteligencia de Ventas (Top Merch)
-                        </h3>
-                        {shop?.low_stock_count !== undefined && shop.low_stock_count > 0 && (
-                          <span className="flex items-center gap-1 bg-amber-950/20 border border-amber-honey/30 text-amber-honey text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full animate-pulse">
-                            <AlertTriangle size={10} /> {shop?.low_stock_count} Stock Bajo
-                          </span>
                         )}
                       </div>
-                      {shop?.top_products && shop.top_products.length > 0 ? (
-                        <div className="overflow-x-auto">
-                          <table className="w-full border-collapse">
-                            <thead>
-                              <tr className="border-b border-white/10 text-[9px] uppercase tracking-widest opacity-40 text-left text-[#F4F6F0]">
-                                <th className="py-3 font-black">Producto</th>
-                                <th className="py-3 font-black text-center">Unidades</th>
-                                <th className="py-3 font-black text-right">Ingresos</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {shop.top_products.map((p: any, idx: number) => (
-                                <tr key={idx} className="border-b border-white/5 last:border-0 hover:bg-white/5 transition-all">
-                                  <td className="py-3.5 text-xs font-black text-[#F4F6F0]/85">{p.name}</td>
-                                  <td className="py-3.5 text-xs font-mono text-center text-amber-honey font-bold">{p.quantity}</td>
-                                  <td className="py-3.5 text-xs font-mono text-right text-[#F4F6F0] font-black">${p.revenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+
+                      {/* Quick Operations */}
+                      <div className="amber-glass border border-white/10 p-6 rounded-[2rem] shadow-lg shadow-black/20 flex flex-col gap-4">
+                        <h3 className="text-lg font-black uppercase italic tracking-tight mb-2 flex items-center gap-2 text-[#F4F6F0]">
+                          <Layers size={18} className="text-amber-honey" /> Operaciones Rápidas
+                        </h3>
+                        <QuickActionBtn href="/designer" title="Diseñador de Mapas" desc="Editor de Seating Chart 2D" icon={<Layers size={18} />} />
+                        <QuickActionBtn href="/dashboard/scan-tickets" title="Escáner de Boletos" desc="Validar y registrar entradas en tiempo real" icon={<Camera size={18} />} />
+                        <QuickActionBtn href="/dashboard/performance" title="Monitor Core Web Vitals" desc="Tiempos del Servidor y Logs" icon={<Activity size={18} />} />
+                        <QuickActionBtn href="/admin/shop/product/" title="Catálogo de Productos" desc="Editar Stock de Mercancía" icon={<ShoppingBag size={18} />} external />
+                        <QuickActionBtn href="/admin/tickets/event/" title="Fechas & Conciertos" desc="Programar nuevos eventos" icon={<Ticket size={18} />} external />
+                        <div
+                          onClick={() => setActiveTab('theaters')}
+                          className="p-4 bg-white/5 border border-white/10 hover:border-amber-honey/30 hover:bg-amber-honey/[0.02] rounded-2xl shadow-md transition-all group flex items-center justify-between cursor-pointer"
+                        >
+                          <div className="flex items-center gap-4">
+                            <div className="p-2.5 bg-white/5 rounded-xl group-hover:bg-amber-honey/10 group-hover:scale-105 transition-all text-[#F4F6F0]/60 group-hover:text-amber-honey">
+                              <MapPin size={18} />
+                            </div>
+                            <div>
+                              <h4 className="text-xs font-black uppercase tracking-wider text-[#F4F6F0] group-hover:text-amber-honey transition-colors">Gestión de Teatros</h4>
+                              <p className="text-[9px] uppercase tracking-widest text-[#F4F6F0]/40 group-hover:text-[#F4F6F0]/60 mt-0.5">Crear y administrar recintos</p>
+                            </div>
+                          </div>
+                          <ChevronRight size={14} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all text-amber-honey" />
                         </div>
-                      ) : (
-                        <div className="flex flex-col items-center justify-center py-12 opacity-30 text-center">
-                          <ShoppingBag size={48} className="mb-4 text-[#F4F6F0]/30" />
-                          <p className="text-xs uppercase tracking-widest font-black text-[#F4F6F0]/30">Sin ventas de mercancía registradas</p>
-                        </div>
-                      )}
+
+                      </div>
                     </div>
-                  </div>
-                </motion.div>
-              );
-            })()}
+
+                    {/* Separación de Contenedores: Ventas & Inteligencia vs Pauta Publicitaria (Ads) */}
+                    <div className="space-y-10 my-8">
+                      {/* Contenedor 1: Gráficas & Métricas Cruzadas de Ventas */}
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-3">
+                          <span className="w-3 h-3 rounded-full bg-amber-400 animate-pulse"></span>
+                          <h2 className="text-xl font-black uppercase tracking-wider text-white">Inteligencia y Analítica Cruzada de Ventas</h2>
+                        </div>
+                        <CrossAnalyticsChart
+                          data={stats?.charts?.daily_sales || []}
+                        />
+                      </div>
+
+                      {/* Contenedor 2: Gráficas & Rendimiento de Pauta Publicitaria (Ads) */}
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-3">
+                          <span className="w-3 h-3 rounded-full bg-purple-400 animate-pulse"></span>
+                          <h2 className="text-xl font-black uppercase tracking-wider text-white">Consolidado de Pauta Publicitaria (Google Ads & Meta Ads)</h2>
+                        </div>
+                        <AdsPerformanceWidget
+                          adsData={stats?.ads || null}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Health and Products section */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                      <div className="amber-glass border border-white/10 p-6 rounded-[2rem] shadow-lg shadow-black/20">
+                        <h3 className="text-lg font-black uppercase italic tracking-tight mb-4 flex items-center gap-2 text-[#F4F6F0]">
+                          <Cpu size={18} className="text-amber-honey" /> Servidor y Base de Datos
+                        </h3>
+                        {sysMetrics ? (
+                          <div className="space-y-6">
+                            <div>
+                              <div className="flex justify-between text-xs font-bold uppercase tracking-wider mb-2 text-[#F4F6F0]">
+                                <span className="flex items-center gap-1 opacity-60"><Cpu size={12} /> Carga CPU ({sysMetrics.cpu?.cores} Núcleos)</span>
+                                <span className="text-amber-honey">{sysMetrics.cpu?.percent}%</span>
+                              </div>
+                              <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
+                                <div className="h-full bg-gradient-to-r from-amber-honey to-amber-500 transition-all duration-500" style={{ width: `${sysMetrics.cpu?.percent}%` }} />
+                              </div>
+                            </div>
+                            <div>
+                              <div className="flex justify-between text-xs font-bold uppercase tracking-wider mb-2 text-[#F4F6F0]">
+                                <span className="flex items-center gap-1 opacity-60"><Layers size={12} /> Memoria RAM</span>
+                                <span className="text-amber-honey">{sysMetrics.memory?.used_gb} / {sysMetrics.memory?.total_gb} GB</span>
+                              </div>
+                              <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
+                                <div className="h-full bg-gradient-to-r from-amber-honey to-amber-500 transition-all duration-500" style={{ width: `${sysMetrics.memory?.percent}%` }} />
+                              </div>
+                            </div>
+                            <div>
+                              <div className="flex justify-between text-xs font-bold uppercase tracking-wider mb-2 text-[#F4F6F0]">
+                                <span className="flex items-center gap-1 opacity-60"><HardDrive size={12} /> Almacenamiento SSD</span>
+                                <span className="text-amber-honey">{sysMetrics.disk?.used_gb?.toFixed(1)} / {sysMetrics.disk?.total_gb?.toFixed(1)} GB</span>
+                              </div>
+                              <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
+                                <div className="h-full bg-gradient-to-r from-amber-honey to-amber-500 transition-all duration-500" style={{ width: `${sysMetrics.disk?.percent}%` }} />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 pt-2">
+                              <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-col justify-between">
+                                <span className="text-[10px] uppercase opacity-40 font-bold text-[#F4F6F0]/60">Base de Datos</span>
+                                <span className="text-sm font-black flex items-center gap-2 mt-2 text-[#F4F6F0]">
+                                  <Database size={14} className={sysMetrics.database?.status === 'Conectado' ? 'text-green-400' : 'text-red-400'} />
+                                  {sysMetrics.database?.status}
+                                </span>
+                              </div>
+                              <div className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-col justify-between">
+                                <span className="text-[10px] uppercase opacity-40 font-bold text-[#F4F6F0]/60">Uptime</span>
+                                <span className="text-[11px] font-mono font-bold truncate mt-2 text-amber-honey">{sysMetrics.system?.uptime || 'N/A'}</span>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-[#F4F6F0]/20 text-xs py-8 text-center uppercase tracking-widest font-bold">Sin datos del sistema</p>
+                        )}
+                      </div>
+
+                      <div className="amber-glass border border-white/10 p-6 rounded-[2rem] shadow-lg shadow-black/20 lg:col-span-2">
+                        <div className="flex justify-between items-center mb-4">
+                          <h3 className="text-lg font-black uppercase italic tracking-tight flex items-center gap-2 text-[#F4F6F0]">
+                            <ShoppingBag size={18} className="text-amber-honey" /> Inteligencia de Ventas (Top Merch)
+                          </h3>
+                          {shop?.low_stock_count !== undefined && shop.low_stock_count > 0 && (
+                            <span className="flex items-center gap-1 bg-amber-950/20 border border-amber-honey/30 text-amber-honey text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full animate-pulse">
+                              <AlertTriangle size={10} /> {shop?.low_stock_count} Stock Bajo
+                            </span>
+                          )}
+                        </div>
+                        {shop?.top_products && shop.top_products.length > 0 ? (
+                          <div className="overflow-x-auto">
+                            <table className="w-full border-collapse">
+                              <thead>
+                                <tr className="border-b border-white/10 text-[9px] uppercase tracking-widest opacity-40 text-left text-[#F4F6F0]">
+                                  <th className="py-3 font-black">Producto</th>
+                                  <th className="py-3 font-black text-center">Unidades</th>
+                                  <th className="py-3 font-black text-right">Ingresos</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {shop.top_products.map((p: any, idx: number) => (
+                                  <tr key={idx} className="border-b border-white/5 last:border-0 hover:bg-white/5 transition-all">
+                                    <td className="py-3.5 text-xs font-black text-[#F4F6F0]/85">{p.name}</td>
+                                    <td className="py-3.5 text-xs font-mono text-center text-amber-honey font-bold">{p.quantity}</td>
+                                    <td className="py-3.5 text-xs font-mono text-right text-[#F4F6F0] font-black">${p.revenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-12 opacity-30 text-center">
+                            <ShoppingBag size={48} className="mb-4 text-[#F4F6F0]/30" />
+                            <p className="text-xs uppercase tracking-widest font-black text-[#F4F6F0]/30">Sin ventas de mercancía registradas</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })()}
 
               {/* TAB 2: ORDERS MANAGEMENT QUEUE */}
               {activeTab === 'orders' && (
@@ -7189,16 +7189,16 @@ export default function AdminDashboard() {
                             )}
                             <div className="absolute top-3 right-3 flex gap-1">
                               <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest border ${event.event_type === 'concert'
-                                  ? 'bg-purple-950/80 text-purple-300 border-purple-800'
-                                  : 'bg-amber-950/80 text-amber-300 border-amber-800'
+                                ? 'bg-purple-950/80 text-purple-300 border-purple-800'
+                                : 'bg-amber-950/80 text-amber-300 border-amber-800'
                                 }`}>
                                 {event.event_type === 'concert' ? 'Concierto' : 'Meet & Greet'}
                               </span>
                               <button
                                 onClick={() => handleToggleEventActive(event)}
                                 className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest border transition-all ${event.is_active
-                                    ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800 hover:bg-emerald-900'
-                                    : 'bg-red-950/80 text-red-300 border-red-800 hover:bg-red-900'
+                                  ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800 hover:bg-emerald-900'
+                                  : 'bg-red-950/80 text-red-300 border-red-800 hover:bg-red-900'
                                   }`}
                               >
                                 {event.is_active ? 'Activo' : 'Inactivo'}
@@ -7376,8 +7376,8 @@ export default function AdminDashboard() {
                             setSettingsTab(tab.id as any);
                           }}
                           className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 whitespace-nowrap ${settingsTab === tab.id
-                              ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
-                              : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
+                            ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
+                            : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
                             }`}
                         >
                           {tab.icon}
@@ -7408,8 +7408,8 @@ export default function AdminDashboard() {
                                 type="button"
                                 onClick={() => setPreviewViewport(vp.id as any)}
                                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all duration-200 ${previewViewport === vp.id
-                                    ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
-                                    : 'text-[#F4F6F0]/65 hover:text-[#F4F6F0] hover:bg-white/5'
+                                  ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
+                                  : 'text-[#F4F6F0]/65 hover:text-[#F4F6F0] hover:bg-white/5'
                                   }`}
                               >
                                 {vp.icon}
@@ -7505,8 +7505,8 @@ export default function AdminDashboard() {
                                   type="button"
                                   onClick={() => setCampTextMode(mode.id as any)}
                                   className={`px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all duration-200 ${campTextMode === mode.id
-                                      ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
-                                      : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
+                                    ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
+                                    : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
                                     }`}
                                 >
                                   {mode.label}
@@ -7543,8 +7543,8 @@ export default function AdminDashboard() {
                                     setEditorActiveTab(tab.id as any);
                                   }}
                                   className={`flex-1 py-2 text-center rounded-xl text-[9px] font-black uppercase tracking-wider transition-all duration-200 ${editorActiveTab === tab.id
-                                      ? 'bg-amber-honey text-[#030303] shadow-md'
-                                      : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
+                                    ? 'bg-amber-honey text-[#030303] shadow-md'
+                                    : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
                                     }`}
                                 >
                                   {tab.label}
@@ -9068,8 +9068,8 @@ export default function AdminDashboard() {
                               type="button"
                               onClick={() => setPreviewViewport(vp.id as any)}
                               className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-[8px] font-black uppercase tracking-wider transition-all duration-200 ${previewViewport === vp.id
-                                  ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
-                                  : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
+                                ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
+                                : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
                                 }`}
                             >
                               {vp.icon}
@@ -9118,241 +9118,241 @@ export default function AdminDashboard() {
                           : preset.borderStyle;
 
                         return (
-                      <div
-                        data-email-canvas="true"
-                        className="overflow-y-auto custom-scroll"
-                        style={{
-                          padding: previewViewport === 'mobile' ? '12px 8px' : '16px',
-                          backgroundColor: activeEmailBg,
-                        }}
-                      >
-                        <div style={{
-                          maxWidth: previewViewport === 'mobile' ? '100%' : previewViewport === 'tablet' ? '100%' : (campCardMaxWidthDesktop || '600px'),
-                          width: '100%',
-                          minWidth: '300px',
-                          boxSizing: 'border-box',
-                          margin: '0 auto',
-                          backgroundColor: activeCardBg,
-                          border: effectiveCardBorder,
-                          padding: previewViewport === 'mobile' ? campCardPaddingMobile : previewViewport === 'tablet' ? campCardPaddingTablet : campCardPaddingDesktop,
-                          borderRadius: '16px',
-                          fontFamily:
-                            campFontFamily === 'playfair' ? "'Playfair Display', Georgia, serif" :
-                              campFontFamily === 'cinzel' ? "'Cinzel', Georgia, serif" :
-                                campFontFamily === 'garamond' ? "'Cormorant Garamond', 'Times New Roman', serif" :
-                                  campFontFamily === 'montserrat' ? "'Montserrat', Helvetica, sans-serif" :
-                                    campFontFamily === 'pinyon' ? "'Pinyon Script', cursive" :
-                                      'Georgia, serif',
-                          textAlign: 'left',
-                          transition: 'all 0.2s ease',
-                          ...(campBgImagePreview ? {
-                            backgroundImage: `linear-gradient(rgba(${preset.cardRgb}, ${Math.max(0, Math.min(1, 1 - campBgOpacity))}), rgba(${preset.cardRgb}, ${Math.max(0, Math.min(1, 1 - campBgOpacity))})) , url(${resolveMediaUrl(campBgImagePreview)})`,
-                            backgroundPosition: campBgPosition,
-                            backgroundRepeat: 'no-repeat',
-                            backgroundSize: 'cover',
-                            filter: `saturate(${campBgSaturation}%)`,
-                          } : {})
-                        }}>
-                          {/* Monogram logo */}
-                          <div style={{ textAlign: 'center', marginBottom: '15px' }}>
+                          <div
+                            data-email-canvas="true"
+                            className="overflow-y-auto custom-scroll"
+                            style={{
+                              padding: previewViewport === 'mobile' ? '12px 8px' : '16px',
+                              backgroundColor: activeEmailBg,
+                            }}
+                          >
                             <div style={{
-                              display: 'inline-block',
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '50%',
-                              backgroundColor: preset.accentColor,
-                              color: '#030303',
-                              lineHeight: '32px',
-                              textAlign: 'center',
-                              fontWeight: 'bold',
-                              fontSize: '16px'
+                              maxWidth: previewViewport === 'mobile' ? '100%' : previewViewport === 'tablet' ? '100%' : (campCardMaxWidthDesktop || '600px'),
+                              width: '100%',
+                              minWidth: '300px',
+                              boxSizing: 'border-box',
+                              margin: '0 auto',
+                              backgroundColor: activeCardBg,
+                              border: effectiveCardBorder,
+                              padding: previewViewport === 'mobile' ? campCardPaddingMobile : previewViewport === 'tablet' ? campCardPaddingTablet : campCardPaddingDesktop,
+                              borderRadius: '16px',
+                              fontFamily:
+                                campFontFamily === 'playfair' ? "'Playfair Display', Georgia, serif" :
+                                  campFontFamily === 'cinzel' ? "'Cinzel', Georgia, serif" :
+                                    campFontFamily === 'garamond' ? "'Cormorant Garamond', 'Times New Roman', serif" :
+                                      campFontFamily === 'montserrat' ? "'Montserrat', Helvetica, sans-serif" :
+                                        campFontFamily === 'pinyon' ? "'Pinyon Script', cursive" :
+                                          'Georgia, serif',
+                              textAlign: 'left',
+                              transition: 'all 0.2s ease',
+                              ...(campBgImagePreview ? {
+                                backgroundImage: `linear-gradient(rgba(${preset.cardRgb}, ${Math.max(0, Math.min(1, 1 - campBgOpacity))}), rgba(${preset.cardRgb}, ${Math.max(0, Math.min(1, 1 - campBgOpacity))})) , url(${resolveMediaUrl(campBgImagePreview)})`,
+                                backgroundPosition: campBgPosition,
+                                backgroundRepeat: 'no-repeat',
+                                backgroundSize: 'cover',
+                                filter: `saturate(${campBgSaturation}%)`,
+                              } : {})
                             }}>
-                              <img src="/logos/ms_ambar_monograma_n.png" alt="A" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', padding: '3px', boxSizing: 'border-box' }} />
-                            </div>
-                            <h5 style={{ color: cardIsLight ? '#111113' : '#ffffff', fontSize: '13px', fontWeight: 'bold', margin: '4px 0 0 0' }}>{campSenderName || 'Ms Ambar'}</h5>
-                          </div>
+                              {/* Monogram logo */}
+                              <div style={{ textAlign: 'center', marginBottom: '15px' }}>
+                                <div style={{
+                                  display: 'inline-block',
+                                  width: '32px',
+                                  height: '32px',
+                                  borderRadius: '50%',
+                                  backgroundColor: preset.accentColor,
+                                  color: '#030303',
+                                  lineHeight: '32px',
+                                  textAlign: 'center',
+                                  fontWeight: 'bold',
+                                  fontSize: '16px'
+                                }}>
+                                  <img src="/logos/ms_ambar_monograma_n.png" alt="A" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', padding: '3px', boxSizing: 'border-box' }} />
+                                </div>
+                                <h5 style={{ color: cardIsLight ? '#111113' : '#ffffff', fontSize: '13px', fontWeight: 'bold', margin: '4px 0 0 0' }}>{campSenderName || 'Ms Ambar'}</h5>
+                              </div>
 
-                          {/* Cover Image */}
-                          {campImagePreview && (
-                            <div style={{
-                              textAlign: (
-                                ((previewViewport === 'mobile' ? campImageAlignMobile : previewViewport === 'tablet' ? campImageAlignTablet : campImageAlign) === 'left' ? 'left' :
-                                  (previewViewport === 'mobile' ? campImageAlignMobile : previewViewport === 'tablet' ? campImageAlignTablet : campImageAlign) === 'right' ? 'right' : 'center') as any
-                              ),
-                              marginBottom: '15px'
-                            }}>
-                              <img
-                                src={resolveMediaUrl(campImagePreview)}
-                                style={{
-                                  width: previewViewport === 'mobile' ? campImageWidthMobile : previewViewport === 'tablet' ? campImageWidthTablet : campImageWidth || '100%',
-                                  maxWidth: '100%',
-                                  height: 'auto',
-                                  borderRadius: campImageRadius || '16px',
-                                  border: '1px solid rgba(255,255,255,0.05)',
-                                  display: 'inline-block'
-                                }}
-                                alt="Cover"
-                              />
-                            </div>
-                          )}
+                              {/* Cover Image */}
+                              {campImagePreview && (
+                                <div style={{
+                                  textAlign: (
+                                    ((previewViewport === 'mobile' ? campImageAlignMobile : previewViewport === 'tablet' ? campImageAlignTablet : campImageAlign) === 'left' ? 'left' :
+                                      (previewViewport === 'mobile' ? campImageAlignMobile : previewViewport === 'tablet' ? campImageAlignTablet : campImageAlign) === 'right' ? 'right' : 'center') as any
+                                  ),
+                                  marginBottom: '15px'
+                                }}>
+                                  <img
+                                    src={resolveMediaUrl(campImagePreview)}
+                                    style={{
+                                      width: previewViewport === 'mobile' ? campImageWidthMobile : previewViewport === 'tablet' ? campImageWidthTablet : campImageWidth || '100%',
+                                      maxWidth: '100%',
+                                      height: 'auto',
+                                      borderRadius: campImageRadius || '16px',
+                                      border: '1px solid rgba(255,255,255,0.05)',
+                                      display: 'inline-block'
+                                    }}
+                                    alt="Cover"
+                                  />
+                                </div>
+                              )}
 
-                          {/* Subject inside body */}
-                          <h4 style={{
-                            color: effectiveHeadingInk,
-                            backgroundColor: campTitleBgColor,
-                            backgroundImage: campTitleBgImage ? `url(${resolveMediaUrl(campTitleBgImage)})` : undefined,
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center',
-                            padding: previewViewport === 'mobile' ? campTitlePaddingMobile : previewViewport === 'tablet' ? campTitlePaddingTablet : campTitlePadding,
-                            borderRadius: previewViewport === 'mobile' ? campTitleRadiusMobile : previewViewport === 'tablet' ? campTitleRadiusTablet : campTitleRadius,
-                            fontSize: previewViewport === 'mobile' ? campTitleFontSizeMobile : previewViewport === 'tablet' ? campTitleFontSizeTablet : campTitleFontSizeDesktop,
-                            fontWeight: 'bold',
-                            textAlign: 'center',
-                            fontStyle: 'italic',
-                            marginBottom: '15px',
-                            fontFamily: resolveFontStack(campTitleFontFamily),
-                            boxSizing: 'border-box'
-                          }}>
-                            {campEmailTitle ? (
-                              <span dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(campEmailTitle) }} />
-                            ) : (
-                              campSubject || '(Sin Asunto)'
-                            )}
-                          </h4>
-
-                          {/* Poem content HTML */}
-                          <div style={{ textAlign: 'center' }}>
-                            <div
-                              className="leading-relaxed italic"
-                              style={{
-                                color: effectiveInk,
-                                backgroundColor: campBodyBgColor,
-                                backgroundImage: campBodyBgImage ? `url(${resolveMediaUrl(campBodyBgImage)})` : undefined,
+                              {/* Subject inside body */}
+                              <h4 style={{
+                                color: effectiveHeadingInk,
+                                backgroundColor: campTitleBgColor,
+                                backgroundImage: campTitleBgImage ? `url(${resolveMediaUrl(campTitleBgImage)})` : undefined,
                                 backgroundSize: 'cover',
                                 backgroundPosition: 'center',
-                                padding: previewViewport === 'mobile' ? campBodyPaddingMobile : previewViewport === 'tablet' ? campBodyPaddingTablet : campBodyPadding,
-                                borderRadius: previewViewport === 'mobile' ? campBodyRadiusMobile : previewViewport === 'tablet' ? campBodyRadiusTablet : campBodyRadius,
-                                opacity: 0.9,
-                                fontFamily: resolveFontStack(campFontFamily),
-                                fontSize: previewViewport === 'mobile' ? campBodyFontSizeMobile : previewViewport === 'tablet' ? campBodyFontSizeTablet : campBodyFontSizeDesktop,
-                                boxSizing: 'border-box',
-                                marginBottom: '20px',
-                                textAlign: (previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) as any,
-                                display: 'inline-block',
-                                maxWidth: '90%',
-                                wordBreak: 'break-word'
-                              }}
-                              dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(formatCampaignText(campPoemText, campTextMode, previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>') }}
-                            />
-                          </div>
+                                padding: previewViewport === 'mobile' ? campTitlePaddingMobile : previewViewport === 'tablet' ? campTitlePaddingTablet : campTitlePadding,
+                                borderRadius: previewViewport === 'mobile' ? campTitleRadiusMobile : previewViewport === 'tablet' ? campTitleRadiusTablet : campTitleRadius,
+                                fontSize: previewViewport === 'mobile' ? campTitleFontSizeMobile : previewViewport === 'tablet' ? campTitleFontSizeTablet : campTitleFontSizeDesktop,
+                                fontWeight: 'bold',
+                                textAlign: 'center',
+                                fontStyle: 'italic',
+                                marginBottom: '15px',
+                                fontFamily: resolveFontStack(campTitleFontFamily),
+                                boxSizing: 'border-box'
+                              }}>
+                                {campEmailTitle ? (
+                                  <span dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(campEmailTitle) }} />
+                                ) : (
+                                  campSubject || '(Sin Asunto)'
+                                )}
+                              </h4>
 
-                          {/* CTAs list */}
-                          {campCtas && campCtas.length > 0 ? (
-                            <div style={{
-                              textAlign: (previewViewport === 'mobile' ? campCtaAlignMobile : previewViewport === 'tablet' ? campCtaAlignTablet : campCtaAlignment) as any,
-                              marginTop: campCtaMarginTop,
-                              marginBottom: campCtaMarginBottom
-                            }}>
-                              {campCtas.map((cta: any, cidx: number) => {
-                                const baseBg = cta.bg_color || (
-                                  campTemplateType === 'moss' ? '#82c99b' :
-                                    campTemplateType === 'cosmic' ? '#c084fc' :
-                                      campTemplateType === 'glow' ? '#f59e0b' :
-                                        campTemplateType === 'mist' ? '#06b6d4' : '#f59e0b'
-                                );
-                                return (
-                                  <span
-                                    key={cidx}
-                                    onMouseEnter={() => setHoveredEditorCta(cidx)}
-                                    onMouseLeave={() => setHoveredEditorCta(null)}
-                                    style={{
-                                      backgroundColor: hoveredEditorCta === cidx ? getHoverColor(baseBg) : baseBg,
-                                      color: cta.text_color || '#030303',
-                                      padding: cta.padding_size === 'small' ? '6px 12px' : cta.padding_size === 'large' ? '12px 24px' : '8px 16px',
-                                      borderRadius: cta.radius || '8px',
-                                      fontSize: cta.padding_size === 'large' ? '11px' : cta.padding_size === 'small' ? '9px' : '10px',
-                                      fontWeight: 'bold',
-                                      display: cta.is_full_width ? 'block' : 'inline-block',
-                                      margin: cta.is_full_width ? '10px auto' : '4px 6px',
-                                      letterSpacing: '0.5px',
-                                      textTransform: 'uppercase',
-                                      border: cta.border_width && cta.border_width !== '0px' ? `${cta.border_width} ${cta.border_style || 'solid'} ${cta.border_color || cta.bg_color || '#82c99b'}` : 'none',
-                                      boxShadow: cta.shadow_style === 'none' ? 'none' : cta.shadow_style === 'sutil' ? '0 2px 5px rgba(0,0,0,0.1)' : cta.shadow_style === 'glow' ? `0 0 12px ${(cta.bg_color || '#82c99b')}88` : cta.shadow_style === 'hard' ? '3px 3px 0px rgba(0,0,0,0.3)' : '0 4px 10px rgba(0,0,0,0.2)',
-                                      transition: 'background-color 0.2s ease-in-out',
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    {cta.text || 'Botón CTA'}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          ) : campCtaText ? (
-                            <div style={{
-                              textAlign: (previewViewport === 'mobile' ? campCtaAlignMobile : previewViewport === 'tablet' ? campCtaAlignTablet : campCtaAlignment) as any,
-                              marginTop: campCtaMarginTop,
-                              marginBottom: campCtaMarginBottom
-                            }}>
-                              {(() => {
-                                const baseBg = campTemplateType === 'moss' ? '#82c99b' :
-                                  campTemplateType === 'cosmic' ? '#c084fc' :
-                                    campTemplateType === 'glow' ? '#f59e0b' :
-                                      campTemplateType === 'mist' ? '#06b6d4' : '#f59e0b';
-                                return (
-                                  <span
-                                    onMouseEnter={() => setHoveredEditorSingleCta(true)}
-                                    onMouseLeave={() => setHoveredEditorSingleCta(false)}
-                                    style={{
-                                      backgroundColor: hoveredEditorSingleCta ? getHoverColor(baseBg) : baseBg,
-                                      color: '#030303',
-                                      padding: '8px 16px',
-                                      borderRadius: '8px',
-                                      fontSize: '10px',
-                                      fontWeight: 'bold',
-                                      display: 'inline-block',
-                                      letterSpacing: '0.5px',
-                                      textTransform: 'uppercase',
-                                      boxShadow: '0 4px 10px rgba(0,0,0,0.2)',
-                                      transition: 'background-color 0.2s ease-in-out',
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    {campCtaText}
-                                  </span>
-                                );
-                              })()}
-                            </div>
-                          ) : null}
+                              {/* Poem content HTML */}
+                              <div style={{ textAlign: 'center' }}>
+                                <div
+                                  className="leading-relaxed italic"
+                                  style={{
+                                    color: effectiveInk,
+                                    backgroundColor: campBodyBgColor,
+                                    backgroundImage: campBodyBgImage ? `url(${resolveMediaUrl(campBodyBgImage)})` : undefined,
+                                    backgroundSize: 'cover',
+                                    backgroundPosition: 'center',
+                                    padding: previewViewport === 'mobile' ? campBodyPaddingMobile : previewViewport === 'tablet' ? campBodyPaddingTablet : campBodyPadding,
+                                    borderRadius: previewViewport === 'mobile' ? campBodyRadiusMobile : previewViewport === 'tablet' ? campBodyRadiusTablet : campBodyRadius,
+                                    opacity: 0.9,
+                                    fontFamily: resolveFontStack(campFontFamily),
+                                    fontSize: previewViewport === 'mobile' ? campBodyFontSizeMobile : previewViewport === 'tablet' ? campBodyFontSizeTablet : campBodyFontSizeDesktop,
+                                    boxSizing: 'border-box',
+                                    marginBottom: '20px',
+                                    textAlign: (previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) as any,
+                                    display: 'inline-block',
+                                    maxWidth: '90%',
+                                    wordBreak: 'break-word'
+                                  }}
+                                  dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(formatCampaignText(campPoemText, campTextMode, previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>') }}
+                                />
+                              </div>
 
-                          {/* Footer Signature */}
-                          <div style={{
-                            textAlign: 'center',
-                            borderTop: cardIsLight ? '1px solid rgba(0,0,0,0.08)' : '1px solid rgba(255,255,255,0.05)',
-                            paddingTop: (previewViewport === 'mobile' ? campFooterPaddingMobile : previewViewport === 'tablet' ? campFooterPaddingTablet : campFooterPadding) !== '0px'
-                              ? (previewViewport === 'mobile' ? campFooterPaddingMobile : previewViewport === 'tablet' ? campFooterPaddingTablet : campFooterPadding)
-                              : '10px',
-                            marginTop: '20px',
-                            color: campFooterTextColor || (cardIsLight ? '#52525B' : 'rgba(255,255,255,0.3)'),
-                            backgroundColor: campFooterBgColor,
-                            backgroundImage: campFooterBgImage ? `url(${resolveMediaUrl(campFooterBgImage)})` : undefined,
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center',
-                            padding: previewViewport === 'mobile' ? campFooterPaddingMobile : previewViewport === 'tablet' ? campFooterPaddingTablet : campFooterPadding,
-                            borderRadius: previewViewport === 'mobile' ? campFooterRadiusMobile : previewViewport === 'tablet' ? campFooterRadiusTablet : campFooterRadius,
-                            fontSize: '8px',
-                            lineHeight: '1.4',
-                            fontFamily: resolveFontStack(campFooterFontFamily),
-                            boxSizing: 'border-box'
-                          }}>
-                            {campFooterText ? (
-                              <div style={{ margin: '0 0 4px 0' }} dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(campFooterText) }} />
-                            ) : (
-                              <p style={{ margin: '0 0 4px 0' }}>Recibiste este correo porque eres parte del club de Ms Ambar.</p>
-                            )}
-                            <p style={{ margin: '0' }}>Desuscribirse del boletín</p>
+                              {/* CTAs list */}
+                              {campCtas && campCtas.length > 0 ? (
+                                <div style={{
+                                  textAlign: (previewViewport === 'mobile' ? campCtaAlignMobile : previewViewport === 'tablet' ? campCtaAlignTablet : campCtaAlignment) as any,
+                                  marginTop: campCtaMarginTop,
+                                  marginBottom: campCtaMarginBottom
+                                }}>
+                                  {campCtas.map((cta: any, cidx: number) => {
+                                    const baseBg = cta.bg_color || (
+                                      campTemplateType === 'moss' ? '#82c99b' :
+                                        campTemplateType === 'cosmic' ? '#c084fc' :
+                                          campTemplateType === 'glow' ? '#f59e0b' :
+                                            campTemplateType === 'mist' ? '#06b6d4' : '#f59e0b'
+                                    );
+                                    return (
+                                      <span
+                                        key={cidx}
+                                        onMouseEnter={() => setHoveredEditorCta(cidx)}
+                                        onMouseLeave={() => setHoveredEditorCta(null)}
+                                        style={{
+                                          backgroundColor: hoveredEditorCta === cidx ? getHoverColor(baseBg) : baseBg,
+                                          color: cta.text_color || '#030303',
+                                          padding: cta.padding_size === 'small' ? '6px 12px' : cta.padding_size === 'large' ? '12px 24px' : '8px 16px',
+                                          borderRadius: cta.radius || '8px',
+                                          fontSize: cta.padding_size === 'large' ? '11px' : cta.padding_size === 'small' ? '9px' : '10px',
+                                          fontWeight: 'bold',
+                                          display: cta.is_full_width ? 'block' : 'inline-block',
+                                          margin: cta.is_full_width ? '10px auto' : '4px 6px',
+                                          letterSpacing: '0.5px',
+                                          textTransform: 'uppercase',
+                                          border: cta.border_width && cta.border_width !== '0px' ? `${cta.border_width} ${cta.border_style || 'solid'} ${cta.border_color || cta.bg_color || '#82c99b'}` : 'none',
+                                          boxShadow: cta.shadow_style === 'none' ? 'none' : cta.shadow_style === 'sutil' ? '0 2px 5px rgba(0,0,0,0.1)' : cta.shadow_style === 'glow' ? `0 0 12px ${(cta.bg_color || '#82c99b')}88` : cta.shadow_style === 'hard' ? '3px 3px 0px rgba(0,0,0,0.3)' : '0 4px 10px rgba(0,0,0,0.2)',
+                                          transition: 'background-color 0.2s ease-in-out',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        {cta.text || 'Botón CTA'}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              ) : campCtaText ? (
+                                <div style={{
+                                  textAlign: (previewViewport === 'mobile' ? campCtaAlignMobile : previewViewport === 'tablet' ? campCtaAlignTablet : campCtaAlignment) as any,
+                                  marginTop: campCtaMarginTop,
+                                  marginBottom: campCtaMarginBottom
+                                }}>
+                                  {(() => {
+                                    const baseBg = campTemplateType === 'moss' ? '#82c99b' :
+                                      campTemplateType === 'cosmic' ? '#c084fc' :
+                                        campTemplateType === 'glow' ? '#f59e0b' :
+                                          campTemplateType === 'mist' ? '#06b6d4' : '#f59e0b';
+                                    return (
+                                      <span
+                                        onMouseEnter={() => setHoveredEditorSingleCta(true)}
+                                        onMouseLeave={() => setHoveredEditorSingleCta(false)}
+                                        style={{
+                                          backgroundColor: hoveredEditorSingleCta ? getHoverColor(baseBg) : baseBg,
+                                          color: '#030303',
+                                          padding: '8px 16px',
+                                          borderRadius: '8px',
+                                          fontSize: '10px',
+                                          fontWeight: 'bold',
+                                          display: 'inline-block',
+                                          letterSpacing: '0.5px',
+                                          textTransform: 'uppercase',
+                                          boxShadow: '0 4px 10px rgba(0,0,0,0.2)',
+                                          transition: 'background-color 0.2s ease-in-out',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        {campCtaText}
+                                      </span>
+                                    );
+                                  })()}
+                                </div>
+                              ) : null}
+
+                              {/* Footer Signature */}
+                              <div style={{
+                                textAlign: 'center',
+                                borderTop: cardIsLight ? '1px solid rgba(0,0,0,0.08)' : '1px solid rgba(255,255,255,0.05)',
+                                paddingTop: (previewViewport === 'mobile' ? campFooterPaddingMobile : previewViewport === 'tablet' ? campFooterPaddingTablet : campFooterPadding) !== '0px'
+                                  ? (previewViewport === 'mobile' ? campFooterPaddingMobile : previewViewport === 'tablet' ? campFooterPaddingTablet : campFooterPadding)
+                                  : '10px',
+                                marginTop: '20px',
+                                color: campFooterTextColor || (cardIsLight ? '#52525B' : 'rgba(255,255,255,0.3)'),
+                                backgroundColor: campFooterBgColor,
+                                backgroundImage: campFooterBgImage ? `url(${resolveMediaUrl(campFooterBgImage)})` : undefined,
+                                backgroundSize: 'cover',
+                                backgroundPosition: 'center',
+                                padding: previewViewport === 'mobile' ? campFooterPaddingMobile : previewViewport === 'tablet' ? campFooterPaddingTablet : campFooterPadding,
+                                borderRadius: previewViewport === 'mobile' ? campFooterRadiusMobile : previewViewport === 'tablet' ? campFooterRadiusTablet : campFooterRadius,
+                                fontSize: '8px',
+                                lineHeight: '1.4',
+                                fontFamily: resolveFontStack(campFooterFontFamily),
+                                boxSizing: 'border-box'
+                              }}>
+                                {campFooterText ? (
+                                  <div style={{ margin: '0 0 4px 0' }} dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(campFooterText) }} />
+                                ) : (
+                                  <p style={{ margin: '0 0 4px 0' }}>Recibiste este correo porque eres parte del club de Ms Ambar.</p>
+                                )}
+                                <p style={{ margin: '0' }}>Desuscribirse del boletín</p>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </div>
                         );
                       })()}
                     </div>
@@ -9576,8 +9576,8 @@ export default function AdminDashboard() {
                             type="button"
                             onClick={() => setModalPreviewViewport(vp.id as any)}
                             className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-[8px] font-black uppercase tracking-wider transition-all duration-200 ${modalPreviewViewport === vp.id
-                                ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
-                                : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
+                              ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
+                              : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
                               }`}
                           >
                             {vp.icon}
@@ -9607,258 +9607,258 @@ export default function AdminDashboard() {
                           : (isValidHexColor(styles.card_background_color || '') ? styles.card_background_color : modalPreset.cardBg);
                         const modalCardIsLight = isLightColor(modalCardBg);
                         return (
-                      <div data-email-canvas="true" className="flex-1 overflow-y-auto custom-scroll" style={{
-                        padding: modalPreviewViewport === 'mobile' ? '12px 8px' : '20px',
-                        backgroundColor: modalEmailBg
-                      }}>
-                        <div style={{
-                          width: modalPreviewViewport === 'mobile' ? '375px' : modalPreviewViewport === 'tablet' ? '768px' : '100%',
-                          maxWidth: modalPreviewViewport === 'mobile' ? '100%' : modalPreviewViewport === 'tablet' ? '100%' : (styles.card_max_width_desktop || '600px'),
-                          minWidth: '300px',
-                          boxSizing: 'border-box',
-                          margin: '0 auto',
-                          backgroundColor: modalCardBg,
-                          border: isValidHexColor(previewCampaign.card_background_color || '')
-                            ? (modalCardIsLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)')
-                            : modalPreset.borderStyle,
-                          padding: activeCardPadding,
-                          borderRadius: '20px',
-                          fontFamily:
-                            previewCampaign.font_family === 'playfair' ? "'Playfair Display', Georgia, serif" :
-                              previewCampaign.font_family === 'cinzel' ? "'Cinzel', Georgia, serif" :
-                                previewCampaign.font_family === 'garamond' ? "'Cormorant Garamond', 'Times New Roman', serif" :
-                                  previewCampaign.font_family === 'montserrat' ? "'Montserrat', Helvetica, sans-serif" :
-                                    previewCampaign.font_family === 'pinyon' ? "'Pinyon Script', cursive" :
-                                      'Georgia, serif',
-                          textAlign: 'left',
-                          // Background Image Overlay & blending simulation
-                          ...(previewCampaign.bg_image ? {
-                            backgroundImage: `linear-gradient(rgba(${previewCampaign.template_type === 'moss' ? '18, 32, 23' :
-                              previewCampaign.template_type === 'cosmic' ? '12, 10, 26' :
-                                previewCampaign.template_type === 'glow' ? '26, 19, 12' :
-                                  previewCampaign.template_type === 'mist' ? '24, 27, 34' : '12, 13, 19'
-                              }, ${Math.max(0, Math.min(1, 1 - (previewCampaign.bg_opacity ?? 1.0)))}), rgba(${previewCampaign.template_type === 'moss' ? '18, 32, 23' :
-                                previewCampaign.template_type === 'cosmic' ? '12, 10, 26' :
-                                  previewCampaign.template_type === 'glow' ? '26, 19, 12' :
-                                    previewCampaign.template_type === 'mist' ? '24, 27, 34' : '12, 13, 19'
-                              }, ${Math.max(0, Math.min(1, 1 - (previewCampaign.bg_opacity ?? 1.0)))})) , url(${resolveMediaUrl(previewCampaign.bg_image)})`,
-                            backgroundPosition: previewCampaign.bg_position || 'center',
-                            backgroundRepeat: 'no-repeat',
-                            backgroundSize: 'cover',
-                            filter: `saturate(${previewCampaign.bg_saturation ?? 100}%)`,
-                          } : {})
-                        }}>
-                          {/* Logo header */}
-                          <div style={{ textAlign: 'center', marginBottom: '30px' }}>
+                          <div data-email-canvas="true" className="flex-1 overflow-y-auto custom-scroll" style={{
+                            padding: modalPreviewViewport === 'mobile' ? '12px 8px' : '20px',
+                            backgroundColor: modalEmailBg
+                          }}>
                             <div style={{
-                              display: 'inline-block',
-                              width: '40px',
-                              height: '40px',
-                              borderRadius: '50%',
-                              backgroundColor:
-                                previewCampaign.template_type === 'moss' ? '#82c99b' :
-                                  previewCampaign.template_type === 'cosmic' ? '#c084fc' :
-                                    previewCampaign.template_type === 'glow' ? '#f59e0b' :
-                                      previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b',
-                              color: '#030303',
-                              lineHeight: '40px',
-                              textAlign: 'center',
-                              fontWeight: 'bold',
-                              fontSize: '20px'
+                              width: modalPreviewViewport === 'mobile' ? '375px' : modalPreviewViewport === 'tablet' ? '768px' : '100%',
+                              maxWidth: modalPreviewViewport === 'mobile' ? '100%' : modalPreviewViewport === 'tablet' ? '100%' : (styles.card_max_width_desktop || '600px'),
+                              minWidth: '300px',
+                              boxSizing: 'border-box',
+                              margin: '0 auto',
+                              backgroundColor: modalCardBg,
+                              border: isValidHexColor(previewCampaign.card_background_color || '')
+                                ? (modalCardIsLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)')
+                                : modalPreset.borderStyle,
+                              padding: activeCardPadding,
+                              borderRadius: '20px',
+                              fontFamily:
+                                previewCampaign.font_family === 'playfair' ? "'Playfair Display', Georgia, serif" :
+                                  previewCampaign.font_family === 'cinzel' ? "'Cinzel', Georgia, serif" :
+                                    previewCampaign.font_family === 'garamond' ? "'Cormorant Garamond', 'Times New Roman', serif" :
+                                      previewCampaign.font_family === 'montserrat' ? "'Montserrat', Helvetica, sans-serif" :
+                                        previewCampaign.font_family === 'pinyon' ? "'Pinyon Script', cursive" :
+                                          'Georgia, serif',
+                              textAlign: 'left',
+                              // Background Image Overlay & blending simulation
+                              ...(previewCampaign.bg_image ? {
+                                backgroundImage: `linear-gradient(rgba(${previewCampaign.template_type === 'moss' ? '18, 32, 23' :
+                                  previewCampaign.template_type === 'cosmic' ? '12, 10, 26' :
+                                    previewCampaign.template_type === 'glow' ? '26, 19, 12' :
+                                      previewCampaign.template_type === 'mist' ? '24, 27, 34' : '12, 13, 19'
+                                  }, ${Math.max(0, Math.min(1, 1 - (previewCampaign.bg_opacity ?? 1.0)))}), rgba(${previewCampaign.template_type === 'moss' ? '18, 32, 23' :
+                                    previewCampaign.template_type === 'cosmic' ? '12, 10, 26' :
+                                      previewCampaign.template_type === 'glow' ? '26, 19, 12' :
+                                        previewCampaign.template_type === 'mist' ? '24, 27, 34' : '12, 13, 19'
+                                  }, ${Math.max(0, Math.min(1, 1 - (previewCampaign.bg_opacity ?? 1.0)))})) , url(${resolveMediaUrl(previewCampaign.bg_image)})`,
+                                backgroundPosition: previewCampaign.bg_position || 'center',
+                                backgroundRepeat: 'no-repeat',
+                                backgroundSize: 'cover',
+                                filter: `saturate(${previewCampaign.bg_saturation ?? 100}%)`,
+                              } : {})
                             }}>
-                              <img src="/logos/ms_ambar_monograma_n.png" alt="A" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', padding: '4px', boxSizing: 'border-box' }} />
-                            </div>
-                            <h4 style={{ color: '#ffffff', fontSize: '18px', fontWeight: 'bold', margin: '10px 0 0 0' }}>
-                              {styles.sender_name || 'Ms Ambar'}
-                            </h4>
-                            <p style={{
-                              color:
-                                previewCampaign.template_type === 'moss' ? '#82c99b' :
-                                  previewCampaign.template_type === 'cosmic' ? '#c084fc' :
-                                    previewCampaign.template_type === 'glow' ? '#f59e0b' :
-                                      previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b',
-                              fontSize: '8px',
-                              textTransform: 'uppercase',
-                              letterSpacing: '2px',
-                              margin: '2px 0 0 0'
-                            }}>Ambar te escribe • Club Exclusivo</p>
-                          </div>
+                              {/* Logo header */}
+                              <div style={{ textAlign: 'center', marginBottom: '30px' }}>
+                                <div style={{
+                                  display: 'inline-block',
+                                  width: '40px',
+                                  height: '40px',
+                                  borderRadius: '50%',
+                                  backgroundColor:
+                                    previewCampaign.template_type === 'moss' ? '#82c99b' :
+                                      previewCampaign.template_type === 'cosmic' ? '#c084fc' :
+                                        previewCampaign.template_type === 'glow' ? '#f59e0b' :
+                                          previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b',
+                                  color: '#030303',
+                                  lineHeight: '40px',
+                                  textAlign: 'center',
+                                  fontWeight: 'bold',
+                                  fontSize: '20px'
+                                }}>
+                                  <img src="/logos/ms_ambar_monograma_n.png" alt="A" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', padding: '4px', boxSizing: 'border-box' }} />
+                                </div>
+                                <h4 style={{ color: '#ffffff', fontSize: '18px', fontWeight: 'bold', margin: '10px 0 0 0' }}>
+                                  {styles.sender_name || 'Ms Ambar'}
+                                </h4>
+                                <p style={{
+                                  color:
+                                    previewCampaign.template_type === 'moss' ? '#82c99b' :
+                                      previewCampaign.template_type === 'cosmic' ? '#c084fc' :
+                                        previewCampaign.template_type === 'glow' ? '#f59e0b' :
+                                          previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b',
+                                  fontSize: '8px',
+                                  textTransform: 'uppercase',
+                                  letterSpacing: '2px',
+                                  margin: '2px 0 0 0'
+                                }}>Ambar te escribe • Club Exclusivo</p>
+                              </div>
 
-                          {/* Optional cover image */}
-                          {previewCampaign.image && (
-                            <div style={{
-                              textAlign: (activeImageAlign === 'left' ? 'left' :
-                                activeImageAlign === 'right' ? 'right' : 'center') as any,
-                              marginBottom: '20px'
-                            }}>
-                              <img
-                                src={resolveMediaUrl(previewCampaign.image)}
-                                style={{
-                                  width: activeImageWidth,
-                                  maxWidth: '100%',
-                                  height: 'auto',
-                                  borderRadius: activeImageRadius,
-                                  border: '1px solid rgba(255,255,255,0.05)',
-                                  display: 'inline-block'
-                                }}
-                                alt="Cover"
-                              />
-                            </div>
-                          )}
-
-                          {/* Subject as title inside email */}
-                          <h3 style={{
-                            color: styles.title_color || '#ffffff',
-                            ...titleBgStyle,
-                            padding: activeTitlePadding,
-                            borderRadius: activeTitleRadius,
-                            fontSize: activeTitleFontSize,
-                            fontWeight: 'bold',
-                            textAlign: 'center',
-                            fontStyle: 'italic',
-                            marginBottom: '25px',
-                            fontFamily: resolveFontStack(previewCampaign.title_font_family || ''),
-                            boxSizing: 'border-box'
-                          }}>
-                            {previewCampaign.email_title ? (
-                              <span dangerouslySetInnerHTML={{ __html: previewCampaign.email_title }} />
-                            ) : (
-                              previewCampaign.subject
-                            )}
-                          </h3>
-
-                          {/* Poem body */}
-                          <div style={{
-                            color: styles.body_color || (
-                              previewCampaign.template_type === 'moss' ? '#f5fbf7' :
-                                previewCampaign.template_type === 'cosmic' ? '#ffffff' :
-                                  previewCampaign.template_type === 'glow' ? '#fffdfa' :
-                                    previewCampaign.template_type === 'mist' ? '#f3f4f6' : '#ffffff'
-                            ),
-                            ...bodyBgStyle,
-                            padding: activeBodyPadding,
-                            borderRadius: activeBodyRadius,
-                            fontSize: activeBodyFontSize,
-                            lineHeight: '1.8',
-                            textAlign: activeBodyAlignment as any,
-                            fontStyle: 'italic',
-                            opacity: 0.95,
-                            fontFamily: resolveFontStack(previewCampaign.font_family || ''),
-                            boxSizing: 'border-box',
-                            marginBottom: '30px'
-                          }}>
-                            <div dangerouslySetInnerHTML={{ __html: formatCampaignText(previewCampaign.poem_text, styles.text_mode || 'poem', activeBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>' }} />
-                          </div>
-
-                          {/* Dynamic CTA Buttons */}
-                          {previewCampaign.ctas && previewCampaign.ctas.length > 0 ? (
-                            <div style={{ textAlign: activeCtaAlign as any, marginTop: '30px', marginBottom: '20px' }}>
-                              {previewCampaign.ctas.map((cta: any, cidx: number) => {
-                                const baseBg = cta.bg_color || (
-                                  previewCampaign.template_type === 'moss' ? '#82c99b' :
-                                    previewCampaign.template_type === 'cosmic' ? '#c084fc' :
-                                      previewCampaign.template_type === 'glow' ? '#f59e0b' :
-                                        previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b'
-                                );
-                                return (
-                                  <a
-                                    key={cidx}
-                                    href={cta.link || '#'}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onMouseEnter={() => setHoveredModalCta(cidx)}
-                                    onMouseLeave={() => setHoveredModalCta(null)}
+                              {/* Optional cover image */}
+                              {previewCampaign.image && (
+                                <div style={{
+                                  textAlign: (activeImageAlign === 'left' ? 'left' :
+                                    activeImageAlign === 'right' ? 'right' : 'center') as any,
+                                  marginBottom: '20px'
+                                }}>
+                                  <img
+                                    src={resolveMediaUrl(previewCampaign.image)}
                                     style={{
-                                      backgroundColor: hoveredModalCta === cidx ? getHoverColor(baseBg) : baseBg,
-                                      color: cta.text_color || '#030303',
-                                      padding: '14px 28px',
-                                      borderRadius: cta.radius || '12px',
-                                      fontSize: '13px',
-                                      fontWeight: 'bold',
-                                      textDecoration: 'none',
-                                      display: cta.is_full_width ? 'block' : 'inline-block',
-                                      margin: cta.is_full_width ? '10px auto' : '5px 10px',
-                                      letterSpacing: '1px',
-                                      textTransform: 'uppercase',
-                                      boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
-                                      transition: 'background-color 0.2s ease-in-out'
+                                      width: activeImageWidth,
+                                      maxWidth: '100%',
+                                      height: 'auto',
+                                      borderRadius: activeImageRadius,
+                                      border: '1px solid rgba(255,255,255,0.05)',
+                                      display: 'inline-block'
                                     }}
-                                  >
-                                    {cta.text}
-                                  </a>
-                                );
-                              })}
-                            </div>
-                          ) : previewCampaign.cta_text ? (
-                            <div style={{ textAlign: activeCtaAlign as any, marginTop: '30px', marginBottom: '20px' }}>
-                              {(() => {
-                                const baseBg = previewCampaign.template_type === 'moss' ? '#82c99b' :
-                                  previewCampaign.template_type === 'cosmic' ? '#c084fc' :
-                                    previewCampaign.template_type === 'glow' ? '#f59e0b' :
-                                      previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b';
-                                return (
-                                  <a
-                                    href={previewCampaign.cta_link || '#'}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onMouseEnter={() => setHoveredModalSingleCta(true)}
-                                    onMouseLeave={() => setHoveredModalSingleCta(false)}
-                                    style={{
-                                      backgroundColor: hoveredModalSingleCta ? getHoverColor(baseBg) : baseBg,
-                                      color: '#030303',
-                                      padding: '14px 28px',
-                                      borderRadius: '12px',
-                                      fontSize: '13px',
-                                      fontWeight: 'bold',
-                                      textDecoration: 'none',
-                                      display: 'inline-block',
-                                      letterSpacing: '1px',
-                                      textTransform: 'uppercase',
-                                      boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
-                                      transition: 'background-color 0.2s ease-in-out'
-                                    }}
-                                  >
-                                    {previewCampaign.cta_text}
-                                  </a>
-                                );
-                              })()}
-                            </div>
-                          ) : null}
+                                    alt="Cover"
+                                  />
+                                </div>
+                              )}
 
-                          {/* Footer */}
-                          <div style={{
-                            textAlign: 'center',
-                            borderTop: '1px solid rgba(255,255,255,0.05)',
-                            paddingTop: activeFooterPadding !== '0px' ? activeFooterPadding : '15px',
-                            marginTop: '30px',
-                            color: styles.footer_color || 'rgba(255,255,255,0.3)',
-                            ...footerBgStyle,
-                            padding: activeFooterPadding || '0px',
-                            borderRadius: activeFooterRadius || '0px',
-                            fontSize: '9px',
-                            lineHeight: '1.4',
-                            fontFamily: resolveFontStack(previewCampaign.footer_font_family || ''),
-                            boxSizing: 'border-box'
-                          }}>
-                            {previewCampaign.footer_text ? (
-                              <div style={{ margin: '0 0 8px 0' }} dangerouslySetInnerHTML={{ __html: previewCampaign.footer_text }} />
-                            ) : (
-                              <p style={{ margin: '0 0 8px 0' }}>Recibiste este correo porque eres parte del club de Ms Ambar.</p>
-                            )}
-                            <p style={{ margin: '0' }}>
-                              <span style={{
-                                color:
-                                  previewCampaign.template_type === 'moss' ? '#82c99b' :
-                                    previewCampaign.template_type === 'cosmic' ? '#c084fc' :
-                                      previewCampaign.template_type === 'glow' ? '#f59e0b' :
-                                        previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b'
+                              {/* Subject as title inside email */}
+                              <h3 style={{
+                                color: styles.title_color || '#ffffff',
+                                ...titleBgStyle,
+                                padding: activeTitlePadding,
+                                borderRadius: activeTitleRadius,
+                                fontSize: activeTitleFontSize,
+                                fontWeight: 'bold',
+                                textAlign: 'center',
+                                fontStyle: 'italic',
+                                marginBottom: '25px',
+                                fontFamily: resolveFontStack(previewCampaign.title_font_family || ''),
+                                boxSizing: 'border-box'
                               }}>
-                                Desuscribirse del boletín
-                              </span>
-                            </p>
+                                {previewCampaign.email_title ? (
+                                  <span dangerouslySetInnerHTML={{ __html: previewCampaign.email_title }} />
+                                ) : (
+                                  previewCampaign.subject
+                                )}
+                              </h3>
+
+                              {/* Poem body */}
+                              <div style={{
+                                color: styles.body_color || (
+                                  previewCampaign.template_type === 'moss' ? '#f5fbf7' :
+                                    previewCampaign.template_type === 'cosmic' ? '#ffffff' :
+                                      previewCampaign.template_type === 'glow' ? '#fffdfa' :
+                                        previewCampaign.template_type === 'mist' ? '#f3f4f6' : '#ffffff'
+                                ),
+                                ...bodyBgStyle,
+                                padding: activeBodyPadding,
+                                borderRadius: activeBodyRadius,
+                                fontSize: activeBodyFontSize,
+                                lineHeight: '1.8',
+                                textAlign: activeBodyAlignment as any,
+                                fontStyle: 'italic',
+                                opacity: 0.95,
+                                fontFamily: resolveFontStack(previewCampaign.font_family || ''),
+                                boxSizing: 'border-box',
+                                marginBottom: '30px'
+                              }}>
+                                <div dangerouslySetInnerHTML={{ __html: formatCampaignText(previewCampaign.poem_text, styles.text_mode || 'poem', activeBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>' }} />
+                              </div>
+
+                              {/* Dynamic CTA Buttons */}
+                              {previewCampaign.ctas && previewCampaign.ctas.length > 0 ? (
+                                <div style={{ textAlign: activeCtaAlign as any, marginTop: '30px', marginBottom: '20px' }}>
+                                  {previewCampaign.ctas.map((cta: any, cidx: number) => {
+                                    const baseBg = cta.bg_color || (
+                                      previewCampaign.template_type === 'moss' ? '#82c99b' :
+                                        previewCampaign.template_type === 'cosmic' ? '#c084fc' :
+                                          previewCampaign.template_type === 'glow' ? '#f59e0b' :
+                                            previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b'
+                                    );
+                                    return (
+                                      <a
+                                        key={cidx}
+                                        href={cta.link || '#'}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onMouseEnter={() => setHoveredModalCta(cidx)}
+                                        onMouseLeave={() => setHoveredModalCta(null)}
+                                        style={{
+                                          backgroundColor: hoveredModalCta === cidx ? getHoverColor(baseBg) : baseBg,
+                                          color: cta.text_color || '#030303',
+                                          padding: '14px 28px',
+                                          borderRadius: cta.radius || '12px',
+                                          fontSize: '13px',
+                                          fontWeight: 'bold',
+                                          textDecoration: 'none',
+                                          display: cta.is_full_width ? 'block' : 'inline-block',
+                                          margin: cta.is_full_width ? '10px auto' : '5px 10px',
+                                          letterSpacing: '1px',
+                                          textTransform: 'uppercase',
+                                          boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
+                                          transition: 'background-color 0.2s ease-in-out'
+                                        }}
+                                      >
+                                        {cta.text}
+                                      </a>
+                                    );
+                                  })}
+                                </div>
+                              ) : previewCampaign.cta_text ? (
+                                <div style={{ textAlign: activeCtaAlign as any, marginTop: '30px', marginBottom: '20px' }}>
+                                  {(() => {
+                                    const baseBg = previewCampaign.template_type === 'moss' ? '#82c99b' :
+                                      previewCampaign.template_type === 'cosmic' ? '#c084fc' :
+                                        previewCampaign.template_type === 'glow' ? '#f59e0b' :
+                                          previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b';
+                                    return (
+                                      <a
+                                        href={previewCampaign.cta_link || '#'}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onMouseEnter={() => setHoveredModalSingleCta(true)}
+                                        onMouseLeave={() => setHoveredModalSingleCta(false)}
+                                        style={{
+                                          backgroundColor: hoveredModalSingleCta ? getHoverColor(baseBg) : baseBg,
+                                          color: '#030303',
+                                          padding: '14px 28px',
+                                          borderRadius: '12px',
+                                          fontSize: '13px',
+                                          fontWeight: 'bold',
+                                          textDecoration: 'none',
+                                          display: 'inline-block',
+                                          letterSpacing: '1px',
+                                          textTransform: 'uppercase',
+                                          boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
+                                          transition: 'background-color 0.2s ease-in-out'
+                                        }}
+                                      >
+                                        {previewCampaign.cta_text}
+                                      </a>
+                                    );
+                                  })()}
+                                </div>
+                              ) : null}
+
+                              {/* Footer */}
+                              <div style={{
+                                textAlign: 'center',
+                                borderTop: '1px solid rgba(255,255,255,0.05)',
+                                paddingTop: activeFooterPadding !== '0px' ? activeFooterPadding : '15px',
+                                marginTop: '30px',
+                                color: styles.footer_color || 'rgba(255,255,255,0.3)',
+                                ...footerBgStyle,
+                                padding: activeFooterPadding || '0px',
+                                borderRadius: activeFooterRadius || '0px',
+                                fontSize: '9px',
+                                lineHeight: '1.4',
+                                fontFamily: resolveFontStack(previewCampaign.footer_font_family || ''),
+                                boxSizing: 'border-box'
+                              }}>
+                                {previewCampaign.footer_text ? (
+                                  <div style={{ margin: '0 0 8px 0' }} dangerouslySetInnerHTML={{ __html: previewCampaign.footer_text }} />
+                                ) : (
+                                  <p style={{ margin: '0 0 8px 0' }}>Recibiste este correo porque eres parte del club de Ms Ambar.</p>
+                                )}
+                                <p style={{ margin: '0' }}>
+                                  <span style={{
+                                    color:
+                                      previewCampaign.template_type === 'moss' ? '#82c99b' :
+                                        previewCampaign.template_type === 'cosmic' ? '#c084fc' :
+                                          previewCampaign.template_type === 'glow' ? '#f59e0b' :
+                                            previewCampaign.template_type === 'mist' ? '#06b6d4' : '#f59e0b'
+                                  }}>
+                                    Desuscribirse del boletín
+                                  </span>
+                                </p>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </div>
                         );
                       })()}
                     </div>

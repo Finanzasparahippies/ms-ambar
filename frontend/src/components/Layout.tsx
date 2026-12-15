@@ -80,7 +80,7 @@ const Layout = ({ children }: LayoutProps) => {
           <div>
             <h4 className="text-xs font-black uppercase tracking-widest mb-6 text-amber-honey">Contacto</h4>
             <ul className="space-y-4 text-xs font-bold text-neutral-300">
-              <li className="hover:text-amber-honey transition-colors">promociones@msambar.com</li>
+              <li className="hover:text-amber-honey transition-colors">ambarteescribe@gmail.com</li>
               <li className="hover:text-amber-honey transition-colors">@ms.ambarc</li>
             </ul>
           </div>
