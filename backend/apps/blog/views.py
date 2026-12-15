@@ -1326,16 +1326,13 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
             </div>
           </div>
           
-          <!-- Invisible Gmail quote-breaker anti-trim divider -->
-          <div style="display:none!important;font-size:0;max-height:0;line-height:0;opacity:0;mso-hide:all;">{uuid.uuid4().hex}</div>
-
           <!-- Footer Block -->
           <div class="email-footer" style="color: {footer_color}; font-family: {footer_font_family}; padding: {footer_padding}; border-radius: {footer_radius}; {footer_bg_style}; text-align: center; border-top: 1px solid {divider_color}; padding-top: 25px; margin-top: 45px; line-height: 1.6; box-sizing: border-box;">
             {footer_html}
             <p style="margin: 0;"><a href="{unsubscribe_url}" style="color: {accent_color}; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.25); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;">Desuscribirse del boletín</a></p>
-            <!-- Premium Watermark Signature -->
-            <p style="margin: 30px 0 0 0; font-size: 8px; color: {watermark_color}; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">
-              Diseñado con amor por <a href="https://nectarlabs.dev" target="_blank" style="color: {accent_color}; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.2); font-weight: 800; transition: all 0.3s;">Nectar Labs</a>
+            <!-- Premium Watermark Signature (with unique edition stamp to prevent Gmail '...' trimming) -->
+            <p style="margin: 24px 0 0 0; font-size: 9px; color: {watermark_color}; letter-spacing: 1.5px; text-transform: uppercase; font-weight: bold;">
+              Diseñado con amor por <a href="https://nectarlabs.dev" target="_blank" style="color: {accent_color}; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.2); font-weight: 800;">Nectar Labs</a> · Ref. {uuid.uuid4().hex[:6].upper()}
             </p>
           </div>
           
