@@ -1044,6 +1044,56 @@ class WaterFallCircuitBreakerTests(APITestCase):
         self.assertEqual(get_brevo_sent_count(), 300)
 
 
+class EmailCampaignSecurityAndBackgroundTests(TestCase):
+    def test_sanitize_email_html_strips_xss(self):
+        from apps.blog.email_security import sanitize_email_html
+        dirty = '<p onclick="alert(1)">Hola</p><script>alert(2)</script><a href="javascript:evil()">Click</a><img src="https://cdn.example.com/a.jpg" onerror="steal()" />'
+        clean = sanitize_email_html(dirty)
+        self.assertNotIn('<script', clean)
+        self.assertNotIn('onclick', clean)
+        self.assertNotIn('onerror', clean)
+        self.assertNotIn('javascript:', clean)
+        self.assertIn('<p>Hola</p>', clean)
+        self.assertIn('https://cdn.example.com/a.jpg', clean)
+
+    def test_serializer_rejects_invalid_hex_and_malformed_json(self):
+        from apps.blog.serializers import EmailCampaignSerializer
+        bad_hex = EmailCampaignSerializer(data={
+            'subject': 'Test',
+            'poem_text': '<p>Hola</p>',
+            'email_background_color': 'red; background: url(evil)',
+        })
+        self.assertFalse(bad_hex.is_valid())
+        self.assertIn('email_background_color', bad_hex.errors)
+
+        bad_json = EmailCampaignSerializer(data={
+            'subject': 'Test',
+            'poem_text': '<p>Hola</p>',
+            'custom_styles': '{broken-json',
+        })
+        self.assertFalse(bad_json.is_valid())
+        self.assertIn('custom_styles', bad_json.errors)
+
+    def test_compiled_html_includes_independent_bg_and_light_contrast_defaults(self):
+        from apps.blog.models import EmailCampaign
+        from apps.blog.views import get_campaign_html_template
+        campaign = EmailCampaign.objects.create(
+            subject='Edición Marfil',
+            poem_text='<p>Verso de prueba</p>',
+            template_type='minimalist',
+            email_background_color='#FAF7F2',
+            card_background_color='#FFFFFF',
+        )
+        html = get_campaign_html_template(campaign, 'lector@example.com', base_url='https://msambar.com')
+        self.assertIn('bgcolor="#FAF7F2"', html)
+        self.assertIn('background-color: #FAF7F2', html)
+        self.assertIn('bgcolor="#FFFFFF"', html)
+        self.assertIn('background-color: #FFFFFF', html)
+        # Light card background automatically switches ink to dark for readability
+        self.assertIn('color: #1A1A1E', html)
+
+
+
 
 
 

@@ -240,7 +240,11 @@ export interface Campaign {
   image_style?: any;
   ctas?: any[];
   custom_styles?: any;
+  email_background_color?: string;
+  card_background_color?: string;
   marketing_list?: number | string;
+  is_sent?: boolean;
+  sent_at?: string | null;
 }
 
 export interface MarketingList {

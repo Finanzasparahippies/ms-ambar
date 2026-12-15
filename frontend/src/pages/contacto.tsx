@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Mail, Download, ArrowRight, CheckCircle, Calendar, Phone, Award } from 'lucide-react';
+import { Send, Mail, ArrowRight, CheckCircle, Calendar, Phone, Award } from 'lucide-react';
 import api from '../lib/api';
 import { showAlert } from '../lib/notifications';
 import ThemedSection from '../components/ThemedSection';
+import { PressKitCard } from '../components/PressKitCard';
 
 const ContactPage = () => {
   const [name, setName] = useState('');
@@ -95,29 +96,7 @@ const ContactPage = () => {
                   <p style={{ color: 'var(--sec-contact_section-text, var(--text-color, #F4F6F0))' }} className="text-sm font-bold">promociones@msambar.com</p>
                 </div>
               </div>
-              <a
-                href="/MS_AMBAR_EPK.pdf"
-                download="MS_AMBAR_EPK.pdf"
-                style={{
-                  backgroundColor: 'var(--sec-contact_section-card-bg, var(--card-bg, rgba(255,255,255,0.05)))',
-                  borderColor: 'var(--sec-contact_section-border, var(--border-color, rgba(255,255,255,0.1)))'
-                }}
-                className="flex items-center gap-6 group border p-6 rounded-3xl w-fit pr-12 transition-all cursor-pointer backdrop-blur-md"
-              >
-                <div 
-                  style={{
-                    backgroundColor: 'rgba(229, 169, 59, 0.1)',
-                    color: 'var(--sec-contact_section-accent, var(--accent-color, #E5A93B))'
-                  }}
-                  className="w-14 h-14 rounded-2xl flex items-center justify-center"
-                >
-                  <Download size={24} />
-                </div>
-                <div>
-                  <p style={{ color: 'var(--sec-contact_section-text, var(--text-color, #F4F6F0))' }} className="text-[9px] font-black uppercase tracking-widest opacity-50 mb-1">Press Kit</p>
-                  <p style={{ color: 'var(--sec-contact_section-text, var(--text-color, #F4F6F0))' }} className="text-sm font-bold underline">Descargar EPK (PDF, 25MB)</p>
-                </div>
-              </a>
+              <PressKitCard />
             </div>
           </div>
 

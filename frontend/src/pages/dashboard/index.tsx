@@ -1,5 +1,13 @@
 import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
+import { EmailBackgroundPalette } from '../../components/dashboard/EmailBackgroundPalette';
+import {
+  getTemplatePresetColors,
+  isLightColor,
+  isValidHexColor,
+  safeParseCustomStyles,
+  sanitizePreviewHtml,
+} from '../../lib/emailContrast';
 import {
   Activity,
   AlertTriangle,
@@ -625,6 +633,8 @@ export default function AdminDashboard() {
   const [libraryUploadLoading, setLibraryUploadLoading] = useState(false);
   const [isLibrarySectionOpen, setIsLibrarySectionOpen] = useState(false);
   const [campTemplateType, setCampTemplateType] = useState('minimalist');
+  const [campEmailBgColor, setCampEmailBgColor] = useState('');
+  const [campCardBgColor, setCampCardBgColor] = useState('');
   const [campTextMode, setCampTextMode] = useState<'poem' | 'letter'>('poem');
   const [campImageFile, setCampImageFile] = useState<File | null>(null);
   const [campImagePreview, setCampImagePreview] = useState<string | null>(null);
@@ -709,6 +719,7 @@ export default function AdminDashboard() {
   const [campErrorMsg, setCampErrorMsg] = useState<string | null>(null);
   const [previewCampaign, setPreviewCampaign] = useState<Campaign | null>(null);
   const [sendingCampaignId, setSendingCampaignId] = useState<number | null>(null);
+  const [testingCampaignId, setTestingCampaignId] = useState<number | null>(null);
 
   // Campaign Image/CTA Customization
   const [campImageWidth, setCampImageWidth] = useState('100%');
@@ -1184,9 +1195,20 @@ export default function AdminDashboard() {
         setContracts(Array.isArray(res.data) ? res.data : []);
       } else if (tabName === 'campaigns') {
         const [campRes, tplRes, listRes] = await Promise.all([
-          api.get('/blog/campaigns/').catch(() => ({ data: [] })),
-          api.get('/blog/campaign-template-images/').catch(() => ({ data: [] })),
-          api.get('/blog/marketing-lists/').catch(() => ({ data: [] }))
+          api.get('/blog/campaigns/').catch((err) => {
+            console.error('Error cargando campañas:', err);
+            showToast.error('No se pudieron cargar las campañas de correo.');
+            return { data: [] };
+          }),
+          api.get('/blog/campaign-template-images/').catch((err) => {
+            console.error('Error cargando imágenes de plantilla:', err);
+            return { data: [] };
+          }),
+          api.get('/blog/marketing-lists/').catch((err) => {
+            console.error('Error cargando listas de marketing:', err);
+            showToast.error('No se pudieron cargar las listas de marketing.');
+            return { data: [] };
+          })
         ]);
         setCampaigns(Array.isArray(campRes.data) ? campRes.data : []);
         setTemplateImages(Array.isArray(tplRes.data) ? tplRes.data : []);
@@ -1312,6 +1334,8 @@ export default function AdminDashboard() {
         campEmailTitle,
         campFooterText,
         campTemplateType,
+        campEmailBgColor,
+        campCardBgColor,
         campCtaText,
         campCtaLink,
         campFontFamily,
@@ -1468,6 +1492,8 @@ export default function AdminDashboard() {
       setCampEmailTitle(draft.campEmailTitle ?? '');
       setCampFooterText(draft.campFooterText ?? '');
       setCampTemplateType(draft.campTemplateType ?? 'minimalist');
+      setCampEmailBgColor(draft.campEmailBgColor ?? '');
+      setCampCardBgColor(draft.campCardBgColor ?? '');
       setCampCtaText(draft.campCtaText ?? '');
       setCampCtaLink(draft.campCtaLink ?? '');
       setCampFontFamily(draft.campFontFamily ?? 'serif');
@@ -1628,6 +1654,8 @@ export default function AdminDashboard() {
     setCampTitleBgImage('');
     setCampTitlePadding('0px');
     setCampTitleRadius('0px');
+    setCampEmailBgColor('');
+    setCampCardBgColor('');
     setCampBodyTextColor('');
     setCampBodyBgColor('transparent');
     setCampBodyBgImage('');
@@ -1694,6 +1722,8 @@ export default function AdminDashboard() {
     setCampEmailTitle(campaign.email_title || '');
     setCampFooterText(campaign.footer_text || '');
     setCampTemplateType(campaign.template_type);
+    setCampEmailBgColor(campaign.email_background_color || campaign.custom_styles?.email_background_color || '');
+    setCampCardBgColor(campaign.card_background_color || campaign.custom_styles?.card_background_color || '');
     setCampImageFile(null);
     setCampImagePreview(campaign.image || null);
     setCampBgImageFile(null);
@@ -1937,6 +1967,15 @@ export default function AdminDashboard() {
       return;
     }
 
+    if (campEmailBgColor && !isValidHexColor(campEmailBgColor)) {
+      setCampErrorMsg('El color de fondo exterior debe tener formato HEX válido (#RRGGBB).');
+      return;
+    }
+    if (campCardBgColor && !isValidHexColor(campCardBgColor)) {
+      setCampErrorMsg('El color de fondo de la tarjeta debe tener formato HEX válido (#RRGGBB).');
+      return;
+    }
+
     setCampLoading(true);
     setCampErrorMsg(null);
     setCampSuccessMsg(null);
@@ -1953,6 +1992,8 @@ export default function AdminDashboard() {
     formData.append('email_title', finalEmailTitle);
     formData.append('footer_text', finalFooterText);
     formData.append('template_type', campTemplateType);
+    formData.append('email_background_color', campEmailBgColor ? campEmailBgColor.toUpperCase() : '');
+    formData.append('card_background_color', campCardBgColor ? campCardBgColor.toUpperCase() : '');
     if (campImageFile) {
       formData.append('image', campImageFile);
     } else if (!campImagePreview) {
@@ -2073,9 +2114,29 @@ export default function AdminDashboard() {
     try {
       await axios.delete(`${API_URL}/blog/campaigns/${id}/`, { headers });
       setCampaigns(prev => prev.filter(c => c.id !== id));
+      showToast.success('Campaña eliminada correctamente.');
       fetchTabData('campaigns');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error eliminando campaña:', err);
+      showAlert(err.response?.data?.error || 'No se pudo eliminar la campaña.', 'Error al Eliminar', 'error');
+    }
+  };
+
+  const handleCampaignTestSend = async (id: number) => {
+    const defaultEmail = user?.email || 'promociones@msambar.com';
+    const targetEmail = window.prompt('Ingresa el correo destinatario para la prueba:', defaultEmail);
+    if (!targetEmail || !targetEmail.trim()) return;
+    setTestingCampaignId(id);
+    const token = localStorage.getItem('token');
+    const headers = { Authorization: `Bearer ${token}` };
+    try {
+      const res = await axios.post(`${API_URL}/blog/campaigns/${id}/test_send/`, { test_email: targetEmail.trim() }, { headers });
+      showToast.success(res.data?.message || `Correo de prueba enviado a ${targetEmail.trim()}`);
+    } catch (err: any) {
+      console.error('Error enviando correo de prueba:', err);
+      showAlert(err.response?.data?.error || 'No se pudo enviar el correo de prueba.', 'Error en Envío de Prueba', 'error');
+    } finally {
+      setTestingCampaignId(null);
     }
   };
 
@@ -6395,6 +6456,15 @@ export default function AdminDashboard() {
                                 <Eye size={12} /> Previsualizar
                               </button>
 
+                              <button
+                                onClick={() => handleCampaignTestSend(c.id)}
+                                disabled={testingCampaignId === c.id}
+                                className="px-3 py-2 bg-white/5 hover:bg-amber-honey/15 border border-white/10 hover:border-amber-honey/30 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1 text-[#F4F6F0]/80 hover:text-amber-honey"
+                                title="Enviar correo de prueba"
+                              >
+                                <Send size={11} /> {testingCampaignId === c.id ? '...' : 'Prueba'}
+                              </button>
+
                               {!c.is_sent && (
                                 <>
                                   <button
@@ -7703,6 +7773,15 @@ export default function AdminDashboard() {
                               ))}
                             </div>
                           </div>
+
+                          <EmailBackgroundPalette
+                            templateType={campTemplateType}
+                            emailBgColor={campEmailBgColor}
+                            cardBgColor={campCardBgColor}
+                            bodyTextColor={campBodyTextColor}
+                            onChangeEmailBg={setCampEmailBgColor}
+                            onChangeCardBg={setCampCardBgColor}
+                          />
 
                           <div className="space-y-3">
                             <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Tipografía Global de Sección</label>
@@ -9023,31 +9102,37 @@ export default function AdminDashboard() {
                         <div><span className="font-bold text-[#F4F6F0]/45 mr-2 uppercase text-[8px] tracking-wider">Asunto:</span> <span className="text-[#F4F6F0] font-semibold">{campSubject || '(Sin Asunto)'}</span></div>
                       </div>
 
-                      {/* Email Body Frame */}
-                      <div className="overflow-y-auto custom-scroll" style={{
-                        padding: previewViewport === 'mobile' ? '12px 8px' : '16px',
-                        backgroundColor:
-                          campTemplateType === 'moss' ? '#0b130e' :
-                            campTemplateType === 'cosmic' ? '#05050f' :
-                              campTemplateType === 'glow' ? '#0f0b07' :
-                                campTemplateType === 'mist' ? '#0f1115' : '#06070b'
-                      }}>
+                      {/* Email Body Frame (Theme-Decoupled Canvas) */}
+                      {(() => {
+                        const preset = getTemplatePresetColors(campTemplateType);
+                        const activeEmailBg = isValidHexColor(campEmailBgColor) ? campEmailBgColor : preset.emailBg;
+                        const activeCardBg = isValidHexColor(campCardBgColor) ? campCardBgColor : preset.cardBg;
+                        const cardIsLight = isLightColor(activeCardBg);
+                        const effectiveInk = campBodyTextColor || (cardIsLight ? '#1A1A1E' : preset.defaultTextColor);
+                        const effectiveHeadingInk = (campTitleTextColor && campTitleTextColor !== '#ffffff')
+                          ? campTitleTextColor
+                          : (cardIsLight ? '#111113' : '#ffffff');
+                        const effectiveCardBorder = isValidHexColor(campCardBgColor)
+                          ? (cardIsLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)')
+                          : preset.borderStyle;
+
+                        return (
+                      <div
+                        data-email-canvas="true"
+                        className="overflow-y-auto custom-scroll"
+                        style={{
+                          padding: previewViewport === 'mobile' ? '12px 8px' : '16px',
+                          backgroundColor: activeEmailBg,
+                        }}
+                      >
                         <div style={{
-                          maxWidth: previewViewport === 'mobile' ? '100%' : previewViewport === 'tablet' ? '100%' : campCardMaxWidthDesktop,
+                          maxWidth: previewViewport === 'mobile' ? '100%' : previewViewport === 'tablet' ? '100%' : (campCardMaxWidthDesktop || '600px'),
                           width: '100%',
                           minWidth: '300px',
                           boxSizing: 'border-box',
                           margin: '0 auto',
-                          backgroundColor:
-                            campTemplateType === 'moss' ? '#122017' :
-                              campTemplateType === 'cosmic' ? '#0c0a1a' :
-                                campTemplateType === 'glow' ? '#1a130c' :
-                                  campTemplateType === 'mist' ? '#181b22' : '#0c0d13',
-                          border:
-                            campTemplateType === 'moss' ? '1px solid #2e4d38' :
-                              campTemplateType === 'cosmic' ? '1px solid #4a154b' :
-                                campTemplateType === 'glow' ? '1px solid #d97706' :
-                                  campTemplateType === 'mist' ? '1px solid #374151' : '1px solid rgba(255, 255, 255, 0.05)',
+                          backgroundColor: activeCardBg,
+                          border: effectiveCardBorder,
                           padding: previewViewport === 'mobile' ? campCardPaddingMobile : previewViewport === 'tablet' ? campCardPaddingTablet : campCardPaddingDesktop,
                           borderRadius: '16px',
                           fontFamily:
@@ -9058,17 +9143,9 @@ export default function AdminDashboard() {
                                     campFontFamily === 'pinyon' ? "'Pinyon Script', cursive" :
                                       'Georgia, serif',
                           textAlign: 'left',
-                          transition: 'all 0.3s ease',
+                          transition: 'all 0.2s ease',
                           ...(campBgImagePreview ? {
-                            backgroundImage: `linear-gradient(rgba(${campTemplateType === 'moss' ? '18, 32, 23' :
-                              campTemplateType === 'cosmic' ? '12, 10, 26' :
-                                campTemplateType === 'glow' ? '26, 19, 12' :
-                                  campTemplateType === 'mist' ? '24, 27, 34' : '12, 13, 19'
-                              }, ${Math.max(0, Math.min(1, 1 - campBgOpacity))}), rgba(${campTemplateType === 'moss' ? '18, 32, 23' :
-                                campTemplateType === 'cosmic' ? '12, 10, 26' :
-                                  campTemplateType === 'glow' ? '26, 19, 12' :
-                                    campTemplateType === 'mist' ? '24, 27, 34' : '12, 13, 19'
-                              }, ${Math.max(0, Math.min(1, 1 - campBgOpacity))})) , url(${resolveMediaUrl(campBgImagePreview)})`,
+                            backgroundImage: `linear-gradient(rgba(${preset.cardRgb}, ${Math.max(0, Math.min(1, 1 - campBgOpacity))}), rgba(${preset.cardRgb}, ${Math.max(0, Math.min(1, 1 - campBgOpacity))})) , url(${resolveMediaUrl(campBgImagePreview)})`,
                             backgroundPosition: campBgPosition,
                             backgroundRepeat: 'no-repeat',
                             backgroundSize: 'cover',
@@ -9082,11 +9159,7 @@ export default function AdminDashboard() {
                               width: '32px',
                               height: '32px',
                               borderRadius: '50%',
-                              backgroundColor:
-                                campTemplateType === 'moss' ? '#82c99b' :
-                                  campTemplateType === 'cosmic' ? '#c084fc' :
-                                    campTemplateType === 'glow' ? '#f59e0b' :
-                                      campTemplateType === 'mist' ? '#06b6d4' : '#f59e0b',
+                              backgroundColor: preset.accentColor,
                               color: '#030303',
                               lineHeight: '32px',
                               textAlign: 'center',
@@ -9095,7 +9168,7 @@ export default function AdminDashboard() {
                             }}>
                               <img src="/logos/ms_ambar_monograma_n.png" alt="A" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', padding: '3px', boxSizing: 'border-box' }} />
                             </div>
-                            <h5 style={{ color: '#ffffff', fontSize: '13px', fontWeight: 'bold', margin: '4px 0 0 0' }}>{campSenderName || 'Ms Ambar'}</h5>
+                            <h5 style={{ color: cardIsLight ? '#111113' : '#ffffff', fontSize: '13px', fontWeight: 'bold', margin: '4px 0 0 0' }}>{campSenderName || 'Ms Ambar'}</h5>
                           </div>
 
                           {/* Cover Image */}
@@ -9124,7 +9197,7 @@ export default function AdminDashboard() {
 
                           {/* Subject inside body */}
                           <h4 style={{
-                            color: campTitleTextColor,
+                            color: effectiveHeadingInk,
                             backgroundColor: campTitleBgColor,
                             backgroundImage: campTitleBgImage ? `url(${resolveMediaUrl(campTitleBgImage)})` : undefined,
                             backgroundSize: 'cover',
@@ -9140,7 +9213,7 @@ export default function AdminDashboard() {
                             boxSizing: 'border-box'
                           }}>
                             {campEmailTitle ? (
-                              <span dangerouslySetInnerHTML={{ __html: campEmailTitle }} />
+                              <span dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(campEmailTitle) }} />
                             ) : (
                               campSubject || '(Sin Asunto)'
                             )}
@@ -9151,12 +9224,7 @@ export default function AdminDashboard() {
                             <div
                               className="leading-relaxed italic"
                               style={{
-                                color: campBodyTextColor || (
-                                  campTemplateType === 'moss' ? '#f5fbf7' :
-                                    campTemplateType === 'cosmic' ? '#ffffff' :
-                                      campTemplateType === 'glow' ? '#fffdfa' :
-                                        campTemplateType === 'mist' ? '#f3f4f6' : '#ffffff'
-                                ),
+                                color: effectiveInk,
                                 backgroundColor: campBodyBgColor,
                                 backgroundImage: campBodyBgImage ? `url(${resolveMediaUrl(campBodyBgImage)})` : undefined,
                                 backgroundSize: 'cover',
@@ -9173,7 +9241,7 @@ export default function AdminDashboard() {
                                 maxWidth: '90%',
                                 wordBreak: 'break-word'
                               }}
-                              dangerouslySetInnerHTML={{ __html: formatCampaignText(campPoemText, campTextMode, previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>' }}
+                              dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(formatCampaignText(campPoemText, campTextMode, previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>') }}
                             />
                           </div>
 
@@ -9258,12 +9326,12 @@ export default function AdminDashboard() {
                           {/* Footer Signature */}
                           <div style={{
                             textAlign: 'center',
-                            borderTop: '1px solid rgba(255,255,255,0.05)',
+                            borderTop: cardIsLight ? '1px solid rgba(0,0,0,0.08)' : '1px solid rgba(255,255,255,0.05)',
                             paddingTop: (previewViewport === 'mobile' ? campFooterPaddingMobile : previewViewport === 'tablet' ? campFooterPaddingTablet : campFooterPadding) !== '0px'
                               ? (previewViewport === 'mobile' ? campFooterPaddingMobile : previewViewport === 'tablet' ? campFooterPaddingTablet : campFooterPadding)
                               : '10px',
                             marginTop: '20px',
-                            color: campFooterTextColor || 'rgba(255,255,255,0.3)',
+                            color: campFooterTextColor || (cardIsLight ? '#52525B' : 'rgba(255,255,255,0.3)'),
                             backgroundColor: campFooterBgColor,
                             backgroundImage: campFooterBgImage ? `url(${resolveMediaUrl(campFooterBgImage)})` : undefined,
                             backgroundSize: 'cover',
@@ -9276,7 +9344,7 @@ export default function AdminDashboard() {
                             boxSizing: 'border-box'
                           }}>
                             {campFooterText ? (
-                              <div style={{ margin: '0 0 4px 0' }} dangerouslySetInnerHTML={{ __html: campFooterText }} />
+                              <div style={{ margin: '0 0 4px 0' }} dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(campFooterText) }} />
                             ) : (
                               <p style={{ margin: '0 0 4px 0' }}>Recibiste este correo porque eres parte del club de Ms Ambar.</p>
                             )}
@@ -9284,6 +9352,8 @@ export default function AdminDashboard() {
                           </div>
                         </div>
                       </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 </motion.div>
@@ -9372,9 +9442,7 @@ export default function AdminDashboard() {
 
             {/* Simulated Email Client Live Preview Modal */}
             {previewCampaign && (() => {
-              const styles = typeof previewCampaign.custom_styles === 'string'
-                ? JSON.parse(previewCampaign.custom_styles)
-                : (previewCampaign.custom_styles || {});
+              const styles = safeParseCustomStyles(previewCampaign.custom_styles);
 
               const activeCardPadding =
                 modalPreviewViewport === 'mobile' ? (styles.card_padding_mobile || '16px') :
@@ -9528,30 +9596,30 @@ export default function AdminDashboard() {
                       </div>
 
                       {/* Email body simulation */}
-                      <div className="flex-1 overflow-y-auto custom-scroll" style={{
+                      {(() => {
+                        const modalPreset = getTemplatePresetColors(previewCampaign.template_type);
+                        const modalEmailBg = isValidHexColor(previewCampaign.email_background_color || '')
+                          ? previewCampaign.email_background_color!
+                          : (isValidHexColor(styles.email_background_color || '') ? styles.email_background_color : modalPreset.emailBg);
+                        const modalCardBg = isValidHexColor(previewCampaign.card_background_color || '')
+                          ? previewCampaign.card_background_color!
+                          : (isValidHexColor(styles.card_background_color || '') ? styles.card_background_color : modalPreset.cardBg);
+                        const modalCardIsLight = isLightColor(modalCardBg);
+                        return (
+                      <div data-email-canvas="true" className="flex-1 overflow-y-auto custom-scroll" style={{
                         padding: modalPreviewViewport === 'mobile' ? '12px 8px' : '20px',
-                        backgroundColor:
-                          previewCampaign.template_type === 'moss' ? '#0b130e' :
-                            previewCampaign.template_type === 'cosmic' ? '#05050f' :
-                              previewCampaign.template_type === 'glow' ? '#0f0b07' :
-                                previewCampaign.template_type === 'mist' ? '#0f1115' : '#06070b'
+                        backgroundColor: modalEmailBg
                       }}>
                         <div style={{
                           width: modalPreviewViewport === 'mobile' ? '375px' : modalPreviewViewport === 'tablet' ? '768px' : '100%',
-                          maxWidth: modalPreviewViewport === 'mobile' ? '100%' : modalPreviewViewport === 'tablet' ? '100%' : (styles.card_max_width_desktop || '680px'),
+                          maxWidth: modalPreviewViewport === 'mobile' ? '100%' : modalPreviewViewport === 'tablet' ? '100%' : (styles.card_max_width_desktop || '600px'),
                           minWidth: '300px',
                           boxSizing: 'border-box',
                           margin: '0 auto',
-                          backgroundColor:
-                            previewCampaign.template_type === 'moss' ? '#122017' :
-                              previewCampaign.template_type === 'cosmic' ? '#0c0a1a' :
-                                previewCampaign.template_type === 'glow' ? '#1a130c' :
-                                  previewCampaign.template_type === 'mist' ? '#181b22' : '#0c0d13',
-                          border:
-                            previewCampaign.template_type === 'moss' ? '1px solid #2e4d38' :
-                              previewCampaign.template_type === 'cosmic' ? '1px solid #4a154b' :
-                                previewCampaign.template_type === 'glow' ? '1px solid #d97706' :
-                                  previewCampaign.template_type === 'mist' ? '1px solid #374151' : '1px solid rgba(255, 255, 255, 0.05)',
+                          backgroundColor: modalCardBg,
+                          border: isValidHexColor(previewCampaign.card_background_color || '')
+                            ? (modalCardIsLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)')
+                            : modalPreset.borderStyle,
                           padding: activeCardPadding,
                           borderRadius: '20px',
                           fontFamily:
@@ -9790,6 +9858,8 @@ export default function AdminDashboard() {
                           </div>
                         </div>
                       </div>
+                        );
+                      })()}
                     </div>
 
                     <div className="flex justify-end pt-2">

@@ -2,6 +2,9 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.utils.html import strip_tags
 from django.conf import settings
@@ -9,6 +12,7 @@ from django.utils import timezone
 from .models import Category, Post, NewsletterSubscriber, SESIdentityVerification, EmailCampaign, CampaignTemplateImage, MarketingList
 from .serializers import CategorySerializer, PostSerializer, NewsletterSubscriberSerializer, SESIdentityVerificationSerializer, EmailCampaignSerializer, CampaignTemplateImageSerializer, MarketingListSerializer
 from .utils import send_failover_email, set_brevo_quota_full
+from .email_security import HEX_COLOR_RE, is_light_hex, sanitize_email_html
 from config.email_waterfall import is_brevo_webhook_event_duplicate
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
@@ -778,6 +782,31 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
 
     custom_styles = getattr(campaign, 'custom_styles', {}) or {}
     sender_name = custom_styles.get('sender_name', 'Ms Ambar')
+
+    # Theme-decoupled independent background overrides (strict #RRGGBB)
+    explicit_email_bg = (getattr(campaign, 'email_background_color', '') or custom_styles.get('email_background_color') or '').strip()
+    explicit_card_bg = (getattr(campaign, 'card_background_color', '') or custom_styles.get('card_background_color') or '').strip()
+    if HEX_COLOR_RE.match(explicit_email_bg):
+        bg_color = explicit_email_bg.upper()
+    if HEX_COLOR_RE.match(explicit_card_bg):
+        card_bg = explicit_card_bg.upper()
+
+    card_is_light = is_light_hex(card_bg)
+    if card_is_light:
+        text_color = '#1A1A1E'
+        if not explicit_card_bg:
+            border_style = border_style
+        else:
+            border_style = '1px solid rgba(0, 0, 0, 0.08)'
+    elif explicit_card_bg:
+        text_color = '#F4F6F0'
+        border_style = '1px solid rgba(255, 255, 255, 0.08)'
+
+    sender_name_color = '#111113' if card_is_light else '#F4F6F0'
+    divider_color = 'rgba(0, 0, 0, 0.08)' if card_is_light else 'rgba(244, 246, 240, 0.06)'
+    watermark_color = 'rgba(24, 24, 27, 0.45)' if card_is_light else 'rgba(244, 246, 240, 0.15)'
+    default_title_color = '#111113' if card_is_light else '#F4F6F0'
+    default_footer_color = '#52525B' if card_is_light else 'rgba(244, 246, 240, 0.35)'
     
     # Desktop defaults & overrides
     card_max_width_desktop = custom_styles.get('card_max_width_desktop', '680px')
@@ -864,7 +893,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     custom_styles = getattr(campaign, 'custom_styles', {}) or {}
     
     # Title Styles
-    title_color = custom_styles.get('title_color', '#F4F6F0')
+    title_color = custom_styles.get('title_color') or default_title_color
     title_bg_color = custom_styles.get('title_bg_color', 'transparent')
     title_bg_image = custom_styles.get('title_bg_image', '')
     title_padding = custom_styles.get('title_padding', '0px')
@@ -878,7 +907,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     body_radius = custom_styles.get('body_radius', '0px')
     
     # Footer Styles
-    footer_color = custom_styles.get('footer_color', 'rgba(244, 246, 240, 0.35)')
+    footer_color = custom_styles.get('footer_color') or default_footer_color
     footer_bg_color = custom_styles.get('footer_bg_color', 'transparent')
     footer_bg_image = custom_styles.get('footer_bg_image', '')
     footer_padding = custom_styles.get('footer_padding', '0px')
@@ -1075,7 +1104,8 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
             
         return re.sub(block_pattern, replace_block, text, flags=re.IGNORECASE)
 
-    poem_paragraphs = format_campaign_text_python(campaign.poem_text, text_mode, body_alignment_desktop)
+    sanitized_poem_source = sanitize_email_html(campaign.poem_text or '')
+    poem_paragraphs = format_campaign_text_python(sanitized_poem_source, text_mode, body_alignment_desktop)
 
     # Determine absolute URL for media conversions
     def make_urls_absolute(text):
@@ -1110,7 +1140,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
 
     poem_paragraphs = make_urls_absolute(poem_paragraphs)
 
-    email_title_to_render = getattr(campaign, 'email_title', '')
+    email_title_to_render = sanitize_email_html(getattr(campaign, 'email_title', '') or '')
     if not email_title_to_render:
         email_title_to_render = campaign.subject
     email_title_to_render = make_urls_absolute(email_title_to_render)
@@ -1118,7 +1148,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     email_snippet = getattr(campaign, 'snippet', '') or ''
     if not email_snippet:
         if campaign.email_title:
-            email_snippet = campaign.email_title
+            email_snippet = re.sub(r'<[^>]*>', '', campaign.email_title)
         elif campaign.subject:
             email_snippet = campaign.subject
         elif campaign.poem_text:
@@ -1128,7 +1158,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
             email_snippet = f"Nuevo mensaje de {sender_name}"
     email_snippet = make_urls_absolute(email_snippet)
 
-    footer_text_to_render = getattr(campaign, 'footer_text', '')
+    footer_text_to_render = sanitize_email_html(getattr(campaign, 'footer_text', '') or '')
     if footer_text_to_render:
         footer_html = f"<div style='margin: 0 0 10px 0;'>{footer_text_to_render}</div>"
     else:
@@ -1243,18 +1273,23 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
           }}
         </style>
       </head>
-      <body class="email-body" style="background-color: {bg_color}; color: {text_color}; font-family: {body_font_family}; padding: 40px 20px; margin: 0; text-align: center; -webkit-font-smoothing: antialiased;">
-        <div style="display: none; font-size: 1px; color: #06070b; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
+      <body class="email-body" bgcolor="{bg_color}" style="background-color: {bg_color}; color: {text_color}; font-family: {body_font_family}; padding: 0; margin: 0; text-align: center; -webkit-font-smoothing: antialiased;">
+        <div style="display: none; font-size: 1px; color: {bg_color}; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
           {email_snippet} &nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
         </div>
-        <div class="email-card" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 300px; box-sizing: border-box; margin: 0 auto; background: {card_bg}; {bg_style} border: {border_style}; padding: {card_padding_desktop}; border-radius: 32px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02); text-align: left;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{bg_color}" style="background-color: {bg_color}; width: 100%; margin: 0; padding: 0; border-collapse: collapse;">
+          <tr>
+            <td align="center" bgcolor="{bg_color}" class="email-body" style="background-color: {bg_color}; padding: 40px 20px; text-align: center;">
+              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 300px; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; {bg_style} border: {border_style}; border-radius: 32px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02); text-align: left; border-collapse: separate;">
+                <tr>
+                  <td bgcolor="{card_bg}" style="background-color: {card_bg}; padding: {card_padding_desktop}; border-radius: 32px; text-align: left;">
           
           <!-- Header/Logo -->
           <div class="email-header" style="text-align: center; margin-bottom: 40px;">
             <div style="display: inline-block; width: 60px; height: 60px; background-color: #080C0A; border: 1px solid rgba(229, 169, 59, 0.35); border-radius: 50%; overflow: hidden; text-align: center; padding: 6px; box-sizing: border-box; box-shadow: 0 0 20px rgba(229, 169, 59, 0.12); vertical-align: middle;">
               <img src="{settings.FRONTEND_URL}/logos/ms_ambar_monograma_b.png" alt="A" style="width: 100%; height: 100%; object-fit: contain; display: block; margin: 0 auto;" />
             </div>
-            <h1 style="color: #F4F6F0; font-size: 26px; font-weight: 900; letter-spacing: -0.05em; margin-top: 15px; margin-bottom: 5px; text-transform: uppercase; font-style: italic;">{sender_name}</h1>
+            <h1 style="color: {sender_name_color}; font-size: 26px; font-weight: 900; letter-spacing: -0.05em; margin-top: 15px; margin-bottom: 5px; text-transform: uppercase; font-style: italic;">{sender_name}</h1>
             <div style="height: 1px; width: 40px; background-color: rgba(229, 169, 59, 0.3); margin: 8px auto;"></div>
             <p style="color: {accent_color}; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 4px; margin: 0;">Ambar te escribe • Club Exclusivo</p>
           </div>
@@ -1284,16 +1319,21 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
           <div style="display:none!important;font-size:0;max-height:0;line-height:0;opacity:0;mso-hide:all;">{uuid.uuid4().hex}</div>
 
           <!-- Footer Block -->
-          <div class="email-footer" style="color: {footer_color}; font-family: {footer_font_family}; padding: {footer_padding}; border-radius: {footer_radius}; {footer_bg_style}; text-align: center; border-top: 1px solid rgba(244, 246, 240, 0.06); padding-top: 25px; margin-top: 45px; line-height: 1.6; box-sizing: border-box;">
+          <div class="email-footer" style="color: {footer_color}; font-family: {footer_font_family}; padding: {footer_padding}; border-radius: {footer_radius}; {footer_bg_style}; text-align: center; border-top: 1px solid {divider_color}; padding-top: 25px; margin-top: 45px; line-height: 1.6; box-sizing: border-box;">
             {footer_html}
             <p style="margin: 0;"><a href="{unsubscribe_url}" style="color: {accent_color}; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.25); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;">Desuscribirse del boletín</a></p>
             <!-- Premium Watermark Signature -->
-            <p style="margin: 30px 0 0 0; font-size: 8px; color: rgba(244, 246, 240, 0.15); letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">
+            <p style="margin: 30px 0 0 0; font-size: 8px; color: {watermark_color}; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">
               Diseñado con amor por <a href="https://nectarlabs.dev" target="_blank" style="color: {accent_color}; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.2); font-weight: 800; transition: all 0.3s;">Nectar Labs</a>
             </p>
           </div>
           
-        </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
       </body>
     </html>
     """
@@ -1309,29 +1349,34 @@ def send_campaign_emails(campaign, base_url=None):
         subscribers = NewsletterSubscriber.objects.filter(is_active=True)
 
     if not subscribers.exists():
-        campaign.is_sent = True
-        campaign.sent_at = timezone.now()
-        campaign.save()
+        logger.warning(f"[CAMPAIGN DISPATCH] Campaign {campaign.id} has 0 active subscribers; skipping send.")
         return
 
-    campaign.sent_at = timezone.now()
-    campaign.is_sent = True
-    campaign.save()
+    sent_count = 0
+    failed_count = 0
 
     for sub in subscribers:
         html_content = get_campaign_html_template(campaign, sub.email, base_url=base_url)
         sub_token = getattr(sub, 'token', None) or str(sub.id)
         unsub_url = f"{base_url or ''}/api/blog/subscribers/unsubscribe/?token={sub_token}"
         cta_link_val = campaign.cta_link or f"{base_url or ''}/ambar-te-escribe"
-        text_content = f"{campaign.subject}\n\n{campaign.poem_text}\n\nVer más: {cta_link_val}\n\nDesuscribirse: {unsub_url}"
+        text_content = f"{campaign.subject}\n\n{strip_tags(campaign.poem_text)}\n\nVer más: {cta_link_val}\n\nDesuscribirse: {unsub_url}"
         try:
             unique_msg_id = f"<{uuid.uuid4()}@msambar.com>"
             send_failover_email(
                 campaign.subject, html_content, text_content, [sub.email],
                 unsubscribe_url=unsub_url, headers={'Message-ID': unique_msg_id}
             )
+            sent_count += 1
         except Exception as e:
+            failed_count += 1
             logger.error(f"Error sending campaign email to {sub.email} via all failover providers: {e}")
+
+    if sent_count > 0:
+        campaign.sent_at = timezone.now()
+        campaign.is_sent = True
+        campaign.save(update_fields=['sent_at', 'is_sent'])
+    logger.info(f"[CAMPAIGN DISPATCH] Campaign {campaign.id} finished: sent={sent_count}, failed={failed_count}")
 
 
 class MarketingListViewSet(viewsets.ModelViewSet):
@@ -1451,23 +1496,78 @@ class MarketingListViewSet(viewsets.ModelViewSet):
         return paginator.get_paginated_response(serializer.data)
 
 
+class CampaignDispatchThrottle(UserRateThrottle):
+    rate = '15/hour'
+
+
 class EmailCampaignViewSet(viewsets.ModelViewSet):
     queryset = EmailCampaign.objects.all().order_by('-created_at')
     serializer_class = EmailCampaignSerializer
     permission_classes = [permissions.IsAdminUser]
 
-    @action(detail=True, methods=['post'])
+    def _resolve_base_url(self, request):
+        base_url = request.build_absolute_uri('/')
+        if not base_url or not base_url.startswith('http'):
+            base_url = getattr(settings, 'SITE_URL', None) or getattr(settings, 'BACKEND_URL', 'http://localhost:8000')
+        return base_url
+
+    @action(detail=True, methods=['post'], throttle_classes=[CampaignDispatchThrottle])
     def send_campaign(self, request, pk=None):
         campaign = self.get_object()
         if campaign.is_sent:
             return Response({"error": "Esta campaña ya ha sido enviada anteriormente."}, status=status.HTTP_400_BAD_REQUEST)
-        
-        base_url = request.build_absolute_uri('/')
-        if not base_url or not base_url.startswith('http'):
-            base_url = getattr(settings, 'SITE_URL', None) or getattr(settings, 'BACKEND_URL', 'http://localhost:8000')
-        logger.info(f"Dispatching campaign {campaign.id} with base_url: {base_url}")
+
+        if campaign.marketing_list:
+            sub_count = campaign.marketing_list.subscribers.filter(is_active=True).count()
+        else:
+            sub_count = NewsletterSubscriber.objects.filter(is_active=True).count()
+        if sub_count == 0:
+            return Response({"error": "No hay suscriptores activos en la audiencia seleccionada."}, status=status.HTTP_400_BAD_REQUEST)
+
+        base_url = self._resolve_base_url(request)
+        logger.info(f"Dispatching campaign {campaign.id} to {sub_count} subscribers with base_url: {base_url}")
         threading.Thread(target=send_campaign_emails, args=(campaign, base_url), daemon=True).start()
-        return Response({"message": "La campaña de correos ha comenzado a enviarse en segundo plano."}, status=status.HTTP_200_OK)
+        return Response({"message": f"La campaña comenzó a enviarse en segundo plano a {sub_count} suscriptores."}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='test_send', throttle_classes=[CampaignDispatchThrottle])
+    def test_send(self, request, pk=None):
+        campaign = self.get_object()
+        test_email = (request.data.get('test_email') or getattr(request.user, 'email', '') or '').strip().lower()
+        if not test_email:
+            return Response({"error": "Se requiere un correo de prueba válido."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_email(test_email)
+        except DjangoValidationError:
+            return Response({"error": "El formato del correo de prueba no es válido."}, status=status.HTTP_400_BAD_REQUEST)
+
+        base_url = self._resolve_base_url(request)
+        html_content = get_campaign_html_template(campaign, test_email, base_url=base_url)
+        cta_link_val = campaign.cta_link or f"{base_url.rstrip('/')}/ambar-te-escribe"
+        text_content = f"[PRUEBA] {campaign.subject}\n\n{strip_tags(campaign.poem_text)}\n\nVer más: {cta_link_val}"
+        try:
+            provider = send_failover_email(
+                f"[PRUEBA] {campaign.subject}",
+                html_content,
+                text_content,
+                [test_email],
+            )
+            return Response({
+                "message": f"Correo de prueba enviado a {test_email} vía {provider or 'SMTP'}.",
+                "provider": provider or "SMTP"
+            }, status=status.HTTP_200_OK)
+        except Exception as exc:
+            logger.error(f"[CAMPAIGN TEST SEND FAILED] campaign={campaign.id} to={test_email}: {exc}")
+            return Response(
+                {"error": f"No se pudo enviar el correo de prueba: {exc}"},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
+
+    @action(detail=True, methods=['get'], url_path='preview_html')
+    def preview_html(self, request, pk=None):
+        campaign = self.get_object()
+        base_url = self._resolve_base_url(request)
+        html_content = get_campaign_html_template(campaign, 'preview@msambar.com', base_url=base_url)
+        return Response({"html": html_content}, status=status.HTTP_200_OK)
 
 
 class CampaignTemplateImageViewSet(viewsets.ModelViewSet):

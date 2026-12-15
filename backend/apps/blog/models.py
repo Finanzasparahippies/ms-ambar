@@ -137,6 +137,20 @@ class EmailCampaign(models.Model):
     snippet = models.TextField(blank=True, default='', help_text="Texto de previsualización (snippet/preheader) para clientes de correo.")
     footer_text = models.TextField(blank=True, default='')
 
+    # Theme-Decoupled Independent Email Background Colors
+    email_background_color = models.CharField(
+        max_length=7,
+        blank=True,
+        default='',
+        help_text="Color HEX independiente para el lienzo exterior del correo (ej. #0A0A0A)"
+    )
+    card_background_color = models.CharField(
+        max_length=7,
+        blank=True,
+        default='',
+        help_text="Color HEX independiente para el contenedor principal del correo (ej. #FFFFFF)"
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     sent_at = models.DateTimeField(null=True, blank=True)
     is_sent = models.BooleanField(default=False)
