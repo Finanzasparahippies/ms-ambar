@@ -1274,7 +1274,7 @@ class SiteSettings(models.Model):
             'theme_mode': self.theme_mode or 'global',
             'primary_color': resolved_accent_primary,
             'secondary_color': resolved_accent_secondary,
-            'background_start': resolved_bg_primary,
+            'background_start': self.background_start or ('#080c0a' if resolved_bg_primary.upper() == '#080C0A' else resolved_bg_primary),
             'background_end': self.background_end or '#040605',
             'background_gradient': getattr(self, 'background_gradient', '') or '',
             'accent_color': self.accent_color or '#9F2B00',
