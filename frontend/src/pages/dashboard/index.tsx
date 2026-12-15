@@ -58,6 +58,7 @@ import {
   Quote,
   RefreshCw,
   Search,
+  Send,
   ShoppingBag,
   Sliders,
   Smartphone,
