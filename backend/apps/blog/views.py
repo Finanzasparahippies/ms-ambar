@@ -808,8 +808,8 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     default_title_color = '#111113' if card_is_light else '#F4F6F0'
     default_footer_color = '#52525B' if card_is_light else 'rgba(244, 246, 240, 0.35)'
     
-    # Desktop defaults & overrides (100% full-width by default)
-    card_max_width_desktop = custom_styles.get('card_max_width_desktop', '100%')
+    # Desktop defaults & overrides (always 100% full-width across all viewports)
+    card_max_width_desktop = '100%'
     card_padding_desktop = custom_styles.get('card_padding_desktop', '32px 24px')
     title_font_size_desktop = custom_styles.get('title_font_size_desktop', '26px')
     body_font_size_desktop = custom_styles.get('body_font_size_desktop', '16px')

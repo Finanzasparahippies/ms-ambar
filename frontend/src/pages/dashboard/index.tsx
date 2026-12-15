@@ -2074,7 +2074,7 @@ export default function AdminDashboard() {
       footer_bg_image: campFooterBgImage,
       footer_padding: campFooterPadding,
       footer_radius: campFooterRadius,
-      card_max_width_desktop: campCardMaxWidthDesktop,
+      card_max_width_desktop: '100%',
       card_padding_desktop: campCardPaddingDesktop,
       card_padding_tablet: campCardPaddingTablet,
       card_padding_mobile: campCardPaddingMobile,
@@ -8191,19 +8191,11 @@ export default function AdminDashboard() {
                             <span className="text-[9px] text-amber-honey uppercase tracking-widest font-black block border-b border-white/5 pb-1">Configuración General de la Tarjeta</span>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
                               <div className="space-y-1">
-                                <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Ancho Máximo (Escritorio)</label>
-                                <select
-                                  value={campCardMaxWidthDesktop}
-                                  onChange={e => setCampCardMaxWidthDesktop(e.target.value)}
-                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                >
-                                  <option value="600px">Estrecho (600px)</option>
-                                  <option value="680px">Estándar (680px)</option>
-                                  <option value="760px">Ancho (760px)</option>
-                                  <option value="840px">Extra Ancho (840px)</option>
-                                  <option value="1000px">Giga Ancho (1000px)</option>
-                                  <option value="1200px">Ultra Ancho (1200px)</option>
-                                </select>
+                                <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Ancho del Correo</label>
+                                <div className="w-full bg-amber-honey/10 border border-amber-honey/30 rounded-xl px-3 py-2 text-xs text-amber-honey font-bold flex items-center justify-between">
+                                  <span>Automático (100% Máximo)</span>
+                                  <span className="text-[9px] uppercase tracking-wider opacity-80">Responsive</span>
+                                </div>
                               </div>
                               <div className="space-y-1">
                                 <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">
@@ -8877,6 +8869,15 @@ export default function AdminDashboard() {
                                       <label className="text-[8px] text-[#F4F6F0]/50 uppercase tracking-widest font-black block pl-1">Color del Texto</label>
                                       <div className="flex gap-2 items-center">
                                         <input
+                                          className="w-full bg-white/5 text-[#F4F6F0] border border-white/10 rounded-lg px-2 py-1 text-[10px] focus:outline-none"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <div className="space-y-1">
+                                      <label className="text-[8px] text-[#F4F6F0]/50 uppercase tracking-widest font-black block pl-1">Color del Texto</label>
+                                      <div className="flex gap-2 items-center">
+                                        <input
                                           type="color"
                                           value={cta.text_color || '#030303'}
                                           onChange={e => {
@@ -9171,7 +9172,7 @@ export default function AdminDashboard() {
                             }}
                           >
                             <div style={{
-                              maxWidth: previewViewport === 'mobile' ? '100%' : previewViewport === 'tablet' ? '100%' : (campCardMaxWidthDesktop || '100%'),
+                              maxWidth: '100%',
                               width: '100%',
                               minWidth: '280px',
                               boxSizing: 'border-box',
@@ -9658,7 +9659,7 @@ export default function AdminDashboard() {
                           }}>
                             <div style={{
                               width: modalPreviewViewport === 'mobile' ? '375px' : modalPreviewViewport === 'tablet' ? '768px' : '100%',
-                              maxWidth: modalPreviewViewport === 'mobile' ? '100%' : modalPreviewViewport === 'tablet' ? '100%' : (styles.card_max_width_desktop || '100%'),
+                              maxWidth: '100%',
                               minWidth: '300px',
                               boxSizing: 'border-box',
                               margin: '0 auto',
