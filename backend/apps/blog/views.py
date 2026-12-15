@@ -760,26 +760,6 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     body_font_family = body_font_config['family']
     footer_font_family = footer_font_config['family']
 
-    bg_style = ""
-    if campaign.bg_image:
-        bg_url = clean_media_url(campaign.bg_image.url, api_url)
-            
-        overlay_alpha = round(1.0 - campaign.bg_opacity, 2)
-        if overlay_alpha < 0: overlay_alpha = 0
-        if overlay_alpha > 1: overlay_alpha = 1
-        
-        theme_rgb = "12, 13, 19"
-        if style == 'moss':
-            theme_rgb = "18, 32, 23"
-        elif style == 'cosmic':
-            theme_rgb = "12, 10, 26"
-        elif style == 'glow':
-            theme_rgb = "26, 19, 12"
-        elif style == 'mist':
-            theme_rgb = "24, 27, 34"
-            
-        bg_style = f"background-image: linear-gradient(rgba({theme_rgb}, {overlay_alpha}), rgba({theme_rgb}, {overlay_alpha})), url('{bg_url}'); background-position: {campaign.bg_position}; background-repeat: no-repeat; background-size: cover; filter: saturate({campaign.bg_saturation}%);"
-
     custom_styles = getattr(campaign, 'custom_styles', {}) or {}
     sender_name = custom_styles.get('sender_name', 'Ms Ambar')
 
@@ -790,6 +770,32 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
         bg_color = explicit_email_bg.upper()
     if HEX_COLOR_RE.match(explicit_card_bg):
         card_bg = explicit_card_bg.upper()
+
+    bg_url = ""
+    overlay_style = ""
+    if campaign.bg_image:
+        bg_url = clean_media_url(campaign.bg_image.url, api_url)
+        overlay_alpha = round(1.0 - campaign.bg_opacity, 2)
+        if overlay_alpha < 0: overlay_alpha = 0
+        if overlay_alpha > 1: overlay_alpha = 1
+
+        theme_rgb = "12, 13, 19"
+        if HEX_COLOR_RE.match(card_bg):
+            clean_c = card_bg.lstrip('#')
+            theme_rgb = f"{int(clean_c[0:2], 16)}, {int(clean_c[2:4], 16)}, {int(clean_c[4:6], 16)}"
+
+        # Gmail strips linear-gradient() inside background-image, so use pure url(...) on the <td>
+        # and apply any opacity tint via an inner wrapper div when overlay_alpha > 0.
+        bg_style = (
+            f"background-image: url('{bg_url}'); "
+            f"background-position: {campaign.bg_position}; "
+            f"background-repeat: no-repeat; "
+            f"background-size: cover;"
+        )
+        if overlay_alpha > 0:
+            overlay_style = f"background-color: rgba({theme_rgb}, {overlay_alpha}); "
+    else:
+        bg_style = ""
 
     card_is_light = is_light_hex(card_bg)
     if card_is_light:
@@ -1284,9 +1290,10 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{bg_color}" style="background-color: {bg_color}; width: 100%; margin: 0; padding: 0; border-collapse: collapse;">
           <tr>
             <td align="center" bgcolor="{bg_color}" class="email-body" style="background-color: {bg_color}; padding: 12px 0; text-align: center;">
-              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 280px; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; {bg_style} border: {border_style}; border-radius: 20px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02); text-align: left; border-collapse: separate;">
+              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 280px; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; border: {border_style}; border-radius: 20px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02); text-align: left; border-collapse: separate;">
                 <tr>
-                  <td bgcolor="{card_bg}" style="background-color: {card_bg}; padding: {card_padding_desktop}; border-radius: 20px; text-align: left;">
+                  <td {f'background="{bg_url}"' if bg_url else f'bgcolor="{card_bg}"'} style="background-color: {card_bg}; {bg_style} padding: 0; border-radius: 20px; text-align: left;">
+                    <div style="{overlay_style} padding: {card_padding_desktop}; border-radius: 20px;">
           
           <!-- Header/Logo -->
           <div class="email-header" style="text-align: center; margin-bottom: 40px;">
@@ -1332,6 +1339,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
             </p>
           </div>
           
+                    </div>
                   </td>
                 </tr>
               </table>
@@ -1359,11 +1367,12 @@ def send_campaign_emails(campaign, base_url=None):
     sent_count = 0
     failed_count = 0
 
+    clean_base = (base_url or '').rstrip('/')
     for sub in subscribers:
         html_content = get_campaign_html_template(campaign, sub.email, base_url=base_url)
         sub_token = getattr(sub, 'token', None) or str(sub.id)
-        unsub_url = f"{base_url or ''}/api/blog/subscribers/unsubscribe/?token={sub_token}"
-        cta_link_val = campaign.cta_link or f"{base_url or ''}/ambar-te-escribe"
+        unsub_url = f"{clean_base}/api/blog/subscribers/unsubscribe/?token={sub_token}"
+        cta_link_val = campaign.cta_link or f"{clean_base}/ambar-te-escribe"
         text_content = f"{campaign.subject}\n\n{strip_tags(campaign.poem_text)}\n\nVer más: {cta_link_val}\n\nDesuscribirse: {unsub_url}"
         try:
             unique_msg_id = f"<{uuid.uuid4()}@msambar.com>"
