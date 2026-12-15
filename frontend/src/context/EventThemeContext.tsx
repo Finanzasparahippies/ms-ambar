@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import axios from 'axios';
-import { getApiUrl } from '../lib/utils';
+import { getApiUrl, getRelativeLuminance } from '../lib/utils';
 
 export interface SectionThemeSpec {
   bg_color?: string;
@@ -118,7 +118,151 @@ export interface ThemeConfig {
   eventTitle?: string | null;
 }
 
+export interface ExecutivePreset {
+  id: string;
+  name: string;
+  tagline: string;
+  bgPrimary: string;
+  bgSurface: string;
+  accentPrimary: string;
+  accentSecondary: string;
+  textPrimary: string;
+  textMuted: string;
+  headingColor: string;
+  fontHeading: string;
+  fontBody: string;
+  borderRadiusScale: BorderRadiusScale;
+  surfaceStyle: SurfaceStyle;
+  buttonVariant: ButtonVariant;
+}
+
+export const EXECUTIVE_PRESETS: ExecutivePreset[] = [
+  {
+    id: 'ambar-imperial',
+    name: 'Ámbar Imperial',
+    tagline: 'Firma dorada & noche orgánica',
+    bgPrimary: '#080C0A',
+    bgSurface: '#0C0F0D',
+    accentPrimary: '#E5A93B',
+    accentSecondary: '#22A6B7',
+    textPrimary: '#F4F6F0',
+    textMuted: '#9CA3AF',
+    headingColor: '#E5A93B',
+    fontHeading: 'cormorant',
+    fontBody: 'outfit',
+    borderRadiusScale: 'soft',
+    surfaceStyle: 'glass_subtle',
+    buttonVariant: 'solid',
+  },
+  {
+    id: 'obsidian-nocturno',
+    name: 'Obsidian Nocturno',
+    tagline: 'Editorial neón & cristal profundo',
+    bgPrimary: '#050507',
+    bgSurface: '#101016',
+    accentPrimary: '#A78BFA',
+    accentSecondary: '#EC4899',
+    textPrimary: '#F8FAFC',
+    textMuted: '#94A3B8',
+    headingColor: '#A78BFA',
+    fontHeading: 'syne',
+    fontBody: 'inter',
+    borderRadiusScale: 'modern',
+    surfaceStyle: 'glass_deep',
+    buttonVariant: 'gradient',
+  },
+  {
+    id: 'marfil-editorial',
+    name: 'Marfil Editorial',
+    tagline: 'Alta costura luminosa & prensa',
+    bgPrimary: '#F7F4EE',
+    bgSurface: '#FFFFFF',
+    accentPrimary: '#9A5B13',
+    accentSecondary: '#1F4E5F',
+    textPrimary: '#1A1815',
+    textMuted: '#6B655B',
+    headingColor: '#9A5B13',
+    fontHeading: 'cinzel',
+    fontBody: 'dm-sans',
+    borderRadiusScale: 'sharp',
+    surfaceStyle: 'solid',
+    buttonVariant: 'outline',
+  },
+  {
+    id: 'bronce-grafito',
+    name: 'Bronce & Grafito',
+    tagline: 'Sobrio, cálido & arquitectónico',
+    bgPrimary: '#121212',
+    bgSurface: '#1C1B19',
+    accentPrimary: '#D49B54',
+    accentSecondary: '#6E8F82',
+    textPrimary: '#F2EFE9',
+    textMuted: '#A69F95',
+    headingColor: '#D49B54',
+    fontHeading: 'cormorant',
+    fontBody: 'plus-jakarta',
+    borderRadiusScale: 'soft',
+    surfaceStyle: 'glass_subtle',
+    buttonVariant: 'solid',
+  },
+];
+
+const ALLOWED_FONT_HEADINGS = new Set(['cormorant', 'outfit', 'cinzel', 'syne']);
+const ALLOWED_FONT_BODIES = new Set(['outfit', 'inter', 'dm-sans', 'plus-jakarta']);
+const ALLOWED_RADIUS_SCALES = new Set<BorderRadiusScale>(['sharp', 'modern', 'soft', 'pill']);
+const ALLOWED_SURFACE_STYLES = new Set<SurfaceStyle>(['solid', 'glass_subtle', 'glass_deep']);
+const ALLOWED_BUTTON_VARIANTS = new Set<ButtonVariant>(['solid', 'gradient', 'outline']);
+
+function sanitizePreviewPayload(raw: unknown): Partial<ThemeConfig> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const src = raw as Record<string, any>;
+  const safe: Partial<ThemeConfig> = {};
+
+  const hexKeys: (keyof ThemeConfig)[] = [
+    'bgPrimary', 'bgSurface', 'textPrimary', 'textMuted',
+    'accentPrimary', 'accentSecondary', 'headingColor',
+    'primaryColor', 'secondaryColor', 'backgroundStart', 'backgroundEnd',
+    'cardBackground', 'textColor', 'buttonBg', 'buttonText',
+  ];
+  for (const k of hexKeys) {
+    if (typeof src[k] === 'string' && isValidHexColor(src[k])) {
+      (safe as any)[k] = src[k].trim();
+    }
+  }
+  if (typeof src.fontHeading === 'string' && ALLOWED_FONT_HEADINGS.has(src.fontHeading)) {
+    safe.fontHeading = src.fontHeading;
+    safe.fontPreset = src.fontHeading;
+  }
+  if (typeof src.fontBody === 'string' && ALLOWED_FONT_BODIES.has(src.fontBody)) {
+    safe.fontBody = src.fontBody;
+  }
+  if (typeof src.borderRadiusScale === 'string' && ALLOWED_RADIUS_SCALES.has(src.borderRadiusScale as BorderRadiusScale)) {
+    safe.borderRadiusScale = src.borderRadiusScale as BorderRadiusScale;
+  }
+  if (typeof src.surfaceStyle === 'string' && ALLOWED_SURFACE_STYLES.has(src.surfaceStyle as SurfaceStyle)) {
+    safe.surfaceStyle = src.surfaceStyle as SurfaceStyle;
+  }
+  if (typeof src.buttonVariant === 'string' && ALLOWED_BUTTON_VARIANTS.has(src.buttonVariant as ButtonVariant)) {
+    safe.buttonVariant = src.buttonVariant as ButtonVariant;
+  }
+  if (typeof src.logoUrl === 'string' && isSafeAssetUrl(src.logoUrl)) {
+    safe.logoUrl = src.logoUrl.trim();
+  }
+  if (typeof src.faviconUrl === 'string' && isSafeAssetUrl(src.faviconUrl)) {
+    safe.faviconUrl = src.faviconUrl.trim();
+  }
+  if (src.themeMode === 'global' || src.themeMode === 'section') {
+    safe.themeMode = src.themeMode;
+  }
+  if (src.sectionThemes && typeof src.sectionThemes === 'object' && !Array.isArray(src.sectionThemes)) {
+    safe.sectionThemes = src.sectionThemes;
+  }
+  return safe;
+}
+
 const LOCAL_STORAGE_PUBLISHED_KEY = 'ms_ambar_published_theme_v3';
+const SESSION_STORAGE_DRAFT_KEY = 'ms_ambar_theme_draft_v1';
+const SESSION_STORAGE_EDITOR_FLAG = 'ms_ambar_live_editor';
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 export function isValidHexColor(val?: string): boolean {
@@ -483,6 +627,8 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     root.setAttribute('data-theme-image-filter', cfg.imageFilter || 'none');
     root.setAttribute('data-theme-mode', cfg.themeMode || 'global');
     root.setAttribute('data-theme-preset', cfg.presetName || 'ambar-imperial');
+    const bgLum = getRelativeLuminance(bgPrimaryHex);
+    root.setAttribute('data-theme-scheme', bgLum !== null && bgLum > 0.35 ? 'light' : 'dark');
 
     // Dynamic Favicon update (HTTPS or safe relative path only)
     if (cfg.faviconUrl && isSafeAssetUrl(cfg.faviconUrl)) {
@@ -565,8 +711,27 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
 
       if (isMountedRef.current) {
         setServerTheme(finalTheme);
-        setTheme(finalTheme);
-        applyThemeToDOM(finalTheme);
+        let activeTheme = finalTheme;
+
+        // If admin is actively using Live Overlay Editor, restore their unpublished draft across page navigations
+        if (typeof window !== 'undefined' && !eventId) {
+          const isEditorActive =
+            window.location.search.includes('theme_editor=1') ||
+            sessionStorage.getItem(SESSION_STORAGE_EDITOR_FLAG) === '1';
+          if (isEditorActive) {
+            try {
+              const rawDraft = sessionStorage.getItem(SESSION_STORAGE_DRAFT_KEY);
+              if (rawDraft) {
+                activeTheme = { ...finalTheme, ...JSON.parse(rawDraft) };
+              }
+            } catch {
+              // Ignore malformed draft
+            }
+          }
+        }
+
+        setTheme(activeTheme);
+        applyThemeToDOM(activeTheme);
         if (!eventId) persistPublishedThemeSnapshot(finalTheme);
       }
     } catch (err) {
@@ -584,6 +749,18 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     setTheme(prev => {
       const updated = { ...prev, ...override };
       applyThemeToDOM(updated);
+      if (typeof window !== 'undefined') {
+        const isEditorActive =
+          window.location.search.includes('theme_editor=1') ||
+          sessionStorage.getItem(SESSION_STORAGE_EDITOR_FLAG) === '1';
+        if (isEditorActive) {
+          try {
+            sessionStorage.setItem(SESSION_STORAGE_DRAFT_KEY, JSON.stringify(updated));
+          } catch {
+            // Ignore storage quota errors
+          }
+        }
+      }
       return updated;
     });
   };
@@ -592,6 +769,13 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     const mapped = (saved as any).bg_primary || (saved as any).accent_primary || (saved as any).primary_color
       ? mapServerResponseToThemeConfig(saved)
       : { ...theme, ...saved };
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(SESSION_STORAGE_DRAFT_KEY);
+      } catch {
+        // Ignore
+      }
+    }
     setServerTheme(mapped);
     setTheme(mapped);
     applyThemeToDOM(mapped);
@@ -599,6 +783,13 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
   };
 
   const discardDraftChanges = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(SESSION_STORAGE_DRAFT_KEY);
+      } catch {
+        // Ignore
+      }
+    }
     setTheme(serverTheme);
     applyThemeToDOM(serverTheme);
   };
@@ -660,6 +851,25 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
 
   useEffect(() => {
     fetchThemeForEvent();
+  }, []);
+
+  // Origin-verified & schema-validated postMessage listener for Dashboard real-page iframe live preview (?theme_preview=1)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'MS_AMBAR_THEME_PREVIEW_SYNC' && event.data?.payload) {
+        const sanitized = sanitizePreviewPayload(event.data.payload);
+        if (!sanitized) return;
+        setTheme(prev => {
+          const updated = { ...prev, ...sanitized };
+          applyThemeToDOM(updated);
+          return updated;
+        });
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
   }, []);
 
   return (

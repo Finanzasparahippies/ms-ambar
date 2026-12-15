@@ -6,6 +6,7 @@
  */
 
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/router';
 import axios from 'axios';
 import {
   useEventTheme,
@@ -13,6 +14,8 @@ import {
   BorderRadiusScale,
   SurfaceStyle,
   ButtonVariant,
+  EXECUTIVE_PRESETS,
+  ExecutivePreset,
   isValidHexColor,
   isSafeAssetUrl,
 } from '../context/EventThemeContext';
@@ -34,6 +37,7 @@ import {
   Undo2,
   Image as ImageIcon,
   Shapes,
+  ExternalLink,
 } from 'lucide-react';
 import { showToast } from '../lib/notifications';
 import { getApiUrl, getAccessibleTextColor, getContrastRatio, getWcagLevel } from '../lib/utils';
@@ -221,90 +225,6 @@ const PAGE_ROUTES = [
   },
 ];
 
-interface ExecutivePreset {
-  id: string;
-  name: string;
-  tagline: string;
-  bgPrimary: string;
-  bgSurface: string;
-  accentPrimary: string;
-  accentSecondary: string;
-  textPrimary: string;
-  textMuted: string;
-  fontHeading: string;
-  fontBody: string;
-  borderRadiusScale: BorderRadiusScale;
-  surfaceStyle: SurfaceStyle;
-  buttonVariant: ButtonVariant;
-}
-
-const EXECUTIVE_PRESETS: ExecutivePreset[] = [
-  {
-    id: 'ambar-imperial',
-    name: 'Ámbar Imperial',
-    tagline: 'Firma dorada & noche orgánica',
-    bgPrimary: '#080C0A',
-    bgSurface: '#0C0F0D',
-    accentPrimary: '#E5A93B',
-    accentSecondary: '#22A6B7',
-    textPrimary: '#F4F6F0',
-    textMuted: '#9CA3AF',
-    fontHeading: 'cormorant',
-    fontBody: 'outfit',
-    borderRadiusScale: 'soft',
-    surfaceStyle: 'glass_subtle',
-    buttonVariant: 'solid',
-  },
-  {
-    id: 'obsidian-nocturno',
-    name: 'Obsidian Nocturno',
-    tagline: 'Editorial neón & cristal profundo',
-    bgPrimary: '#050507',
-    bgSurface: '#101016',
-    accentPrimary: '#A78BFA',
-    accentSecondary: '#EC4899',
-    textPrimary: '#F8FAFC',
-    textMuted: '#94A3B8',
-    fontHeading: 'syne',
-    fontBody: 'inter',
-    borderRadiusScale: 'modern',
-    surfaceStyle: 'glass_deep',
-    buttonVariant: 'gradient',
-  },
-  {
-    id: 'marfil-editorial',
-    name: 'Marfil Editorial',
-    tagline: 'Alta costura luminosa & prensa',
-    bgPrimary: '#F7F4EE',
-    bgSurface: '#FFFFFF',
-    accentPrimary: '#9A5B13',
-    accentSecondary: '#1F4E5F',
-    textPrimary: '#1A1815',
-    textMuted: '#6B655B',
-    fontHeading: 'cinzel',
-    fontBody: 'dm-sans',
-    borderRadiusScale: 'sharp',
-    surfaceStyle: 'solid',
-    buttonVariant: 'outline',
-  },
-  {
-    id: 'bronce-grafito',
-    name: 'Bronce & Grafito',
-    tagline: 'Sobrio, cálido & arquitectónico',
-    bgPrimary: '#121212',
-    bgSurface: '#1C1B19',
-    accentPrimary: '#D49B54',
-    accentSecondary: '#6E8F82',
-    textPrimary: '#F2EFE9',
-    textMuted: '#A69F95',
-    fontHeading: 'cormorant',
-    fontBody: 'plus-jakarta',
-    borderRadiusScale: 'soft',
-    surfaceStyle: 'glass_subtle',
-    buttonVariant: 'solid',
-  },
-];
-
 const ContrastBadge: React.FC<{ label: string; fg: string; bg: string }> = ({ label, fg, bg }) => {
   const ratio = getContrastRatio(fg, bg);
   const level = getWcagLevel(ratio);
@@ -334,6 +254,7 @@ const ContrastBadge: React.FC<{ label: string; fg: string; bg: string }> = ({ la
 };
 
 export const ThemeManager: React.FC = () => {
+  const router = useRouter();
   const {
     theme,
     serverTheme,
@@ -349,6 +270,7 @@ export const ThemeManager: React.FC = () => {
   const [selectedSectionKey, setSelectedSectionKey] = useState<string>('hero');
   const [hoveredSectionKey, setHoveredSectionKey] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<'landing' | 'inner' | 'mobile'>('landing');
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   // PaaS Authoritative Tokens State
   const [presetName, setPresetName] = useState<string>('ambar-imperial');
@@ -358,6 +280,7 @@ export const ThemeManager: React.FC = () => {
   const [textMuted, setTextMuted] = useState<string>('#9CA3AF');
   const [accentPrimary, setAccentPrimary] = useState<string>('#E5A93B');
   const [accentSecondary, setAccentSecondary] = useState<string>('#22A6B7');
+  const [headingColor, setHeadingColor] = useState<string>('#E5A93B');
   const [fontHeading, setFontHeading] = useState<string>('cormorant');
   const [fontBody, setFontBody] = useState<string>('outfit');
   const [borderRadiusScale, setBorderRadiusScale] = useState<BorderRadiusScale>('soft');
@@ -388,6 +311,7 @@ export const ThemeManager: React.FC = () => {
     setTextMuted(cfg.textMuted || '#9CA3AF');
     setAccentPrimary(cfg.accentPrimary || cfg.primaryColor || '#E5A93B');
     setAccentSecondary(cfg.accentSecondary || cfg.secondaryColor || '#22A6B7');
+    setHeadingColor(cfg.headingColor || cfg.accentPrimary || cfg.primaryColor || '#E5A93B');
     setFontHeading(cfg.fontHeading || cfg.fontPreset || 'cormorant');
     setFontBody(cfg.fontBody || 'outfit');
     setBorderRadiusScale(cfg.borderRadiusScale || 'soft');
@@ -440,7 +364,7 @@ export const ThemeManager: React.FC = () => {
         backgroundEnd: bgPrimary,
         cardBackground: bgSurface,
         textColor: textPrimary,
-        headingColor: accentPrimary,
+        headingColor,
         buttonBg: accentPrimary,
         buttonText: getAccessibleTextColor(accentPrimary, bgPrimary),
         fontPreset: fontHeading,
@@ -458,10 +382,26 @@ export const ThemeManager: React.FC = () => {
     };
   }, [
     presetName, bgPrimary, bgSurface, textPrimary, textMuted, accentPrimary, accentSecondary,
-    fontHeading, fontBody, borderRadiusScale, surfaceStyle, buttonVariant, logoUrl, faviconUrl,
-    themeMode, particleShape, particleDensity, particleSpeed, particleColor, particleShadow,
-    sectionThemes, setThemeOverride,
+    headingColor, fontHeading, fontBody, borderRadiusScale, surfaceStyle, buttonVariant, logoUrl,
+    faviconUrl, themeMode, particleShape, particleDensity, particleSpeed, particleColor,
+    particleShadow, sectionThemes, setThemeOverride,
   ]);
+
+  // Sync live draft to embedded real-page iframe via origin-verified postMessage
+  const syncIframeTheme = useCallback(() => {
+    if (typeof window === 'undefined' || !iframeRef.current?.contentWindow) return;
+    iframeRef.current.contentWindow.postMessage(
+      {
+        type: 'MS_AMBAR_THEME_PREVIEW_SYNC',
+        payload: theme,
+      },
+      window.location.origin
+    );
+  }, [theme]);
+
+  useEffect(() => {
+    syncIframeTheme();
+  }, [syncIframeTheme]);
 
   const markDirty = () => setIsDirty(true);
 
@@ -476,6 +416,7 @@ export const ThemeManager: React.FC = () => {
     setBgSurface(preset.bgSurface);
     setAccentPrimary(preset.accentPrimary);
     setAccentSecondary(preset.accentSecondary);
+    setHeadingColor(preset.accentPrimary);
     setTextPrimary(preset.textPrimary);
     setTextMuted(preset.textMuted);
     setFontHeading(preset.fontHeading);
@@ -610,8 +551,16 @@ export const ThemeManager: React.FC = () => {
   const previewBlur =
     surfaceStyle === 'solid' ? '0px' : surfaceStyle === 'glass_deep' ? '24px' : '12px';
 
+  const handleOpenLiveOverlay = () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('ms_ambar_live_editor', '1');
+      sessionStorage.setItem('ms_ambar_theme_draft_v1', JSON.stringify(theme));
+    }
+    router.push(`${selectedRoutePath}?theme_editor=1`);
+  };
+
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto text-nature-white selection:bg-amber-honey/30">
+    <div data-studio-ui="true" className="space-y-6 max-w-[1600px] mx-auto text-nature-white selection:bg-amber-honey/30">
       {/* Studio Top Bar */}
       <div className="amber-glass p-6 md:p-8 border border-white/10 relative overflow-hidden shadow-glow">
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-5">
@@ -664,6 +613,15 @@ export const ThemeManager: React.FC = () => {
             >
               <RotateCcw size={14} />
               Restaurar Tema por Defecto
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenLiveOverlay}
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-amber-honey/40 text-xs font-black text-amber-honey flex items-center gap-2 transition-all"
+            >
+              <ExternalLink size={14} />
+              Abrir Editor Visual en Vivo
             </button>
 
             <button
@@ -732,6 +690,7 @@ export const ThemeManager: React.FC = () => {
               {[
                 { label: 'Fondo Principal', val: bgPrimary, set: setBgPrimary },
                 { label: 'Superficie Tarjetas', val: bgSurface, set: setBgSurface },
+                { label: 'Color de Títulos', val: headingColor, set: setHeadingColor },
                 { label: 'Acento Primario', val: accentPrimary, set: setAccentPrimary },
                 { label: 'Acento Secundario', val: accentSecondary, set: setAccentSecondary },
                 { label: 'Texto Principal', val: textPrimary, set: setTextPrimary },
@@ -1139,200 +1098,55 @@ export const ThemeManager: React.FC = () => {
             </div>
           </div>
 
-          {/* Live Preview Frame */}
+          {/* Real-Page Live Iframe Preview */}
           <div
-            className={`mx-auto transition-all duration-300 border border-white/15 overflow-hidden shadow-2xl ${
+            className={`mx-auto transition-all duration-300 border border-white/15 overflow-hidden shadow-2xl bg-black ${
               previewMode === 'mobile' ? 'max-w-[390px] rounded-[2.5rem]' : 'w-full rounded-3xl'
             }`}
-            style={{
-              backgroundColor: bgPrimary,
-              color: textPrimary,
-              fontFamily:
-                fontBody === 'inter'
-                  ? "'Inter', sans-serif"
-                  : fontBody === 'dm-sans'
-                  ? "'DM Sans', sans-serif"
-                  : fontBody === 'plus-jakarta'
-                  ? "'Plus Jakarta Sans', sans-serif"
-                  : "'Outfit', sans-serif",
-            }}
           >
-            {/* Preview Navbar */}
-            <div
-              onClick={e => handleVisualInspectorSelect(e, 'navbar')}
-              style={{
-                backgroundColor: bgSurface,
-                backdropFilter: `blur(${previewBlur})`,
-                borderColor: `${accentPrimary}33`,
-              }}
-              className="px-5 py-4 border-b flex items-center justify-between cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5">
-                {logoUrl && isSafeAssetUrl(logoUrl) ? (
-                  <img src={logoUrl} alt="Logo Preview" className="h-6 w-auto object-contain" />
-                ) : (
-                  <span className="font-black text-sm tracking-tight" style={{ color: accentPrimary }}>
-                    MS AMBAR
-                  </span>
-                )}
-              </div>
-              {previewMode !== 'mobile' && (
-                <div className="flex gap-4 text-[11px] font-bold" style={{ color: textMuted }}>
-                  <span>Inicio</span>
-                  <span>Accesos</span>
-                  <span>Galería</span>
-                  <span>Contacto</span>
-                </div>
-              )}
-            </div>
-
-            {/* Preview Content */}
-            <div className="p-5 md:p-6 space-y-5 max-h-[640px] overflow-y-auto custom-scroll">
-              {previewMode === 'inner' ? (
-                <div className="space-y-4">
-                  <div
-                    style={{
-                      backgroundColor: bgSurface,
-                      borderRadius: previewCardRadiusPx,
-                      backdropFilter: `blur(${previewBlur})`,
-                      borderColor: `${accentPrimary}30`,
-                    }}
-                    className="p-6 border space-y-3"
-                  >
-                    <span
-                      className="text-[10px] font-black uppercase tracking-widest"
-                      style={{ color: accentSecondary }}
-                    >
-                      Ruta interna: {currentRouteSpec.path}
-                    </span>
-                    <h4
-                      className="text-2xl font-black"
-                      style={{
-                        color: accentPrimary,
-                        fontFamily:
-                          fontHeading === 'cinzel'
-                            ? "'Cinzel', serif"
-                            : fontHeading === 'syne'
-                            ? "'Syne', sans-serif"
-                            : fontHeading === 'outfit'
-                            ? "'Outfit', sans-serif"
-                            : "'Cormorant Garamond', serif",
-                      }}
-                    >
-                      {currentRouteSpec.name}
-                    </h4>
-                    <p className="text-xs leading-relaxed" style={{ color: textMuted }}>
-                      Así heredan todas las rutas internas (`/contacto`, `/galeria`, `/musica`, `/blog`, `/comprar-boletos`) los tokens de superficie, tipografía y contraste.
-                    </p>
-                    <button
-                      type="button"
-                      style={{
-                        borderRadius: previewRadiusPx,
-                        background:
-                          buttonVariant === 'gradient'
-                            ? `linear-gradient(135deg, ${accentPrimary}, ${accentSecondary})`
-                            : buttonVariant === 'outline'
-                            ? 'transparent'
-                            : accentPrimary,
-                        color:
-                          buttonVariant === 'outline'
-                            ? accentPrimary
-                            : getAccessibleTextColor(accentPrimary, bgPrimary),
-                        border:
-                          buttonVariant === 'outline' ? `1.5px solid ${accentPrimary}` : 'none',
-                      }}
-                      className="px-5 py-2.5 text-xs font-black uppercase tracking-wider"
-                    >
-                      Explorar Sección
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {currentRouteSpec.sections
-                    .filter(sec => sec.id !== 'navbar' && sec.id !== 'footer')
-                    .map(sec => {
-                      const secSpec = sectionThemes[sec.id] || {};
-                      const isSelected = selectedSectionKey === sec.id;
-                      const isHovered = hoveredSectionKey === sec.id;
-                      const cardBgResolved = secSpec.bg_color || bgSurface;
-
-                      return (
-                        <div
-                          key={sec.id}
-                          onClick={e => handleVisualInspectorSelect(e, sec.id)}
-                          onMouseEnter={() => setHoveredSectionKey(sec.id)}
-                          onMouseLeave={() => setHoveredSectionKey(null)}
-                          style={{
-                            backgroundColor: cardBgResolved,
-                            borderRadius: previewCardRadiusPx,
-                            backdropFilter: `blur(${previewBlur})`,
-                            borderColor: isSelected || isHovered ? accentPrimary : `${accentPrimary}2E`,
-                          }}
-                          className="p-5 border transition-all relative cursor-pointer"
-                        >
-                          <div className="flex items-center gap-2 mb-1.5">
-                            <span>{sec.icon}</span>
-                            <h4
-                              className="text-base font-black"
-                              style={{
-                                color: accentPrimary,
-                                fontFamily:
-                                  fontHeading === 'cinzel'
-                                    ? "'Cinzel', serif"
-                                    : fontHeading === 'syne'
-                                    ? "'Syne', sans-serif"
-                                    : fontHeading === 'outfit'
-                                    ? "'Outfit', sans-serif"
-                                    : "'Cormorant Garamond', serif",
-                              }}
-                            >
-                              {sec.label}
-                            </h4>
-                          </div>
-                          <p className="text-xs mb-3" style={{ color: textMuted }}>
-                            Sección <span className="font-mono">{sec.id}</span> • {currentRouteSpec.name}
-                          </p>
-                          <button
-                            type="button"
-                            style={{
-                              borderRadius: previewRadiusPx,
-                              background:
-                                buttonVariant === 'gradient'
-                                  ? `linear-gradient(135deg, ${accentPrimary}, ${accentSecondary})`
-                                  : buttonVariant === 'outline'
-                                  ? 'transparent'
-                                  : accentPrimary,
-                              color:
-                                buttonVariant === 'outline'
-                                  ? accentPrimary
-                                  : getAccessibleTextColor(accentPrimary, bgPrimary),
-                              border:
-                                buttonVariant === 'outline' ? `1.5px solid ${accentPrimary}` : 'none',
-                            }}
-                            className="px-4 py-2 text-[11px] font-black uppercase tracking-wider"
-                          >
-                            Acción {sec.label.split(' ')[0]}
-                          </button>
-                        </div>
-                      );
-                    })}
-                </div>
-              )}
-
-              {/* Preview Footer */}
-              <div
-                onClick={e => handleVisualInspectorSelect(e, 'footer')}
-                style={{
-                  backgroundColor: bgSurface,
-                  borderRadius: previewCardRadiusPx,
-                  borderColor: `${accentPrimary}26`,
-                  color: textMuted,
-                }}
-                className="p-4 border text-center text-[10px] uppercase tracking-widest font-bold cursor-pointer"
+            <div className="px-4 py-2.5 bg-[#0d110e] border-b border-white/10 flex items-center justify-between text-[11px] text-white/60">
+              <span className="font-mono truncate">
+                Vista real: {previewMode === 'inner' && selectedRoutePath === '/' ? '/contacto' : selectedRoutePath}
+              </span>
+              <button
+                type="button"
+                onClick={handleOpenLiveOverlay}
+                className="text-amber-honey hover:underline font-bold flex items-center gap-1 shrink-0 ml-2"
               >
-                © 2026 Ms Ambar • Todos los derechos reservados
-              </div>
+                <ExternalLink size={12} /> Editar sobre esta página
+              </button>
+            </div>
+            <iframe
+              ref={iframeRef}
+              title="Vista Previa Real Ms Ambar"
+              src={`${previewMode === 'inner' && selectedRoutePath === '/' ? '/contacto' : selectedRoutePath}?theme_preview=1`}
+              onLoad={syncIframeTheme}
+              className="w-full h-[640px] border-0 bg-transparent"
+            />
+          </div>
+
+          {/* Interactive Section Quick-Select Chips (maintains section inspector access) */}
+          <div className="amber-glass p-4 border border-white/10">
+            <div className="text-[10px] font-black uppercase tracking-widest text-white/60 mb-2">
+              Secciones rápidas de {currentRouteSpec.name} (clic para inspeccionar):
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {currentRouteSpec.sections.map(sec => (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={e => handleVisualInspectorSelect(e, sec.id)}
+                  onMouseEnter={() => setHoveredSectionKey(sec.id)}
+                  onMouseLeave={() => setHoveredSectionKey(null)}
+                  className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all ${
+                    selectedSectionKey === sec.id || hoveredSectionKey === sec.id
+                      ? 'bg-amber-honey text-black border-amber-honey'
+                      : 'bg-white/5 text-white/80 border-white/10 hover:border-white/30'
+                  }`}
+                >
+                  {sec.icon} {sec.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>

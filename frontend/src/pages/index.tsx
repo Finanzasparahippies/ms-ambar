@@ -523,7 +523,10 @@ const Home = () => {
 
                 <div className="space-y-2 flex flex-col items-center lg:items-start">
                   <span className="text-[10px] font-black uppercase tracking-[0.35em] text-pink-300/80">Ms. Ambar Presenta</span>
-                  <h2 className="text-4xl sm:text-5xl md:text-6xl font-black uppercase italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-white via-pink-100 to-rose-300 leading-[0.95] max-w-md lg:max-w-xl group-hover:from-pink-100 group-hover:to-pink-300 transition-colors duration-500">
+                  <h2
+                    style={{ color: 'var(--heading-color, var(--color-accent, #E5A93B))' }}
+                    className="text-4xl sm:text-5xl md:text-6xl font-black uppercase italic tracking-tighter leading-[0.95] max-w-md lg:max-w-xl transition-colors duration-500"
+                  >
                     {nextEvent.title}
                   </h2>
                 </div>
@@ -723,7 +726,10 @@ const Home = () => {
                     <span className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-honey flex items-center gap-2" style={{ color: bioTheme.subtitle_color || undefined }}>
                       <Sparkles size={10} className="animate-pulse" /> {bioBadge}
                     </span>
-                    <h3 className="text-3xl sm:text-4xl md:text-6xl font-black uppercase italic tracking-tighter text-[#F4F6F0]" style={{ color: bioTheme.heading_color || undefined }}>
+                    <h3
+                      className="text-3xl sm:text-4xl md:text-6xl font-black uppercase italic tracking-tighter"
+                      style={{ color: bioTheme.heading_color || 'var(--heading-color, var(--color-text-primary, #F4F6F0))' }}
+                    >
                       {bioTitle}
                     </h3>
                     <div className="w-16 h-[2px] bg-gradient-to-r from-amber-honey to-transparent" />

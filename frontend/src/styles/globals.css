@@ -82,7 +82,97 @@ body {
 
 h1, h2, h3, h4, h5, h6, .font-serif {
   font-family: var(--font-heading, var(--theme-heading-font)), 'Cormorant Garamond', Georgia, serif;
-  color: var(--heading-color, inherit);
+  color: var(--heading-color, var(--color-accent, inherit));
+}
+
+/* Ensure headings without gradient text-clip respect dynamic heading color (never override Studio UI) */
+h1:not(.text-transparent):not([data-studio-ui='true'] *),
+h2:not(.text-transparent):not([data-studio-ui='true'] *),
+h3:not(.text-transparent):not([data-studio-ui='true'] *),
+h4:not(.text-transparent):not([data-studio-ui='true'] *) {
+  color: var(--heading-color, var(--color-text-primary, inherit));
+}
+
+/* Adaptive Light-Scheme Overrides for Legacy Hardcoded Utility Classes (isolated from Studio UI) */
+[data-theme-scheme='light'] .text-white:not(.preserve-white):not([data-studio-ui='true'] *),
+[data-theme-scheme='light'] .text-\[\#F4F6F0\]:not([data-studio-ui='true'] *) {
+  color: var(--color-text-primary) !important;
+}
+
+[data-theme-scheme='light'] .text-neutral-300:not([data-studio-ui='true'] *),
+[data-theme-scheme='light'] .text-neutral-400:not([data-studio-ui='true'] *) {
+  color: var(--color-text-muted) !important;
+}
+
+[data-theme-scheme='light'] .bg-\[\#080c0a\]:not([data-studio-ui='true'] *),
+[data-theme-scheme='light'] .bg-\[\#080C0A\]:not([data-studio-ui='true'] *),
+[data-theme-scheme='light'] .bg-\[\#0c0f0d\]:not([data-studio-ui='true'] *),
+[data-theme-scheme='light'] .bg-\[\#0C0F0D\]:not([data-studio-ui='true'] *),
+[data-theme-scheme='light'] .bg-\[\#0d110e\]:not([data-studio-ui='true'] *) {
+  background-color: var(--color-bg-surface) !important;
+  color: var(--color-text-primary) !important;
+}
+
+/* Isolated Studio UI Design System (Immune to active site theme tokens) */
+[data-studio-ui='true'] {
+  --studio-bg: #0B0D10;
+  --studio-surface: #12161B;
+  --studio-border: rgba(255, 255, 255, 0.12);
+  --studio-text: #F4F6F0;
+  --studio-muted: #9CA3AF;
+  --studio-accent: #E5A93B;
+  color: var(--studio-text);
+  font-family: 'Inter', 'Outfit', system-ui, sans-serif;
+}
+
+.studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(229, 169, 59, 0.32) transparent;
+  overscroll-behavior: contain;
+}
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(229, 169, 59, 0.32);
+  border-radius: 9999px;
+}
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(229, 169, 59, 0.55);
+}
+
+/* Non-Obstructive Live Studio Workspace Framing */
+html[data-studio-active='true'] body {
+  padding-top: 48px;
+  transition: padding-right 0.25s ease, padding-top 0.2s ease;
+}
+
+@media (min-width: 768px) {
+  html[data-studio-active='true'][data-studio-sidebar='open'] body {
+    padding-right: 360px;
+  }
+}
+
+html[data-studio-active='true'][data-studio-viewport='tablet'] main {
+  max-width: 768px;
+  margin: 16px auto;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  overflow-x: hidden;
+}
+
+html[data-studio-active='true'][data-studio-viewport='mobile'] main {
+  max-width: 390px;
+  margin: 16px auto;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 32px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  overflow-x: hidden;
 }
 
 .text-subtitle {

@@ -8,6 +8,7 @@ import PerformanceHUD from "../components/PerformanceHUD";
 import { Toaster } from "react-hot-toast";
 import { EventThemeContextProvider } from "../context/EventThemeContext";
 import { CartProvider } from "../context/CartContext";
+import LiveThemeOverlay from "../components/LiveThemeOverlay";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -27,6 +28,7 @@ export default function App({ Component, pageProps }: AppProps) {
             <Component {...pageProps} />
           </Layout>
           <PerformanceHUD />
+          <LiveThemeOverlay />
           <Toaster position="top-right" />
         </div>
       </CartProvider>
