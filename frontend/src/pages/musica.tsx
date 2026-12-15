@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import Head from 'next/head';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, Share2, Disc, Youtube, Music, RefreshCw, Volume2, Sparkles, Send, SkipBack, SkipForward } from 'lucide-react';
+import { Play, Pause, Share2, Disc, Youtube, Music, RefreshCw, Volume2, Sparkles, Send, SkipBack, SkipForward, ExternalLink, Headphones } from 'lucide-react';
 import axios from 'axios';
 import api from '../lib/api';
 import ThemedSection from '../components/ThemedSection';
@@ -130,6 +130,7 @@ const MusicPage: React.FC = () => {
   const [syncing, setSyncing] = useState<boolean>(false);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [activeTrack, setActiveTrack] = useState<TrackItem | null>(null);
+  const [selectedAlbumId, setSelectedAlbumId] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -394,19 +395,27 @@ const MusicPage: React.FC = () => {
             </button>
 
             {isAdmin && (
-              <button
-                onClick={handleSyncPlatform}
-                disabled={syncing}
-                style={{
-                  backgroundColor: 'var(--sec-musica-card-bg, rgba(255,255,255,0.05))',
-                  borderColor: 'var(--sec-musica-border, rgba(229,169,59,0.3))',
-                  color: 'var(--sec-musica-text, #ffffff)'
-                }}
-                className="border px-5 py-3 rounded-full text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-honey/50 disabled:opacity-50"
-              >
-                <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} style={{ color: 'var(--sec-musica-accent, #E5A93B)' }} />
-                {syncing ? 'Sincronizando APIs...' : 'Sincronizar Plataformas'}
-              </button>
+              <>
+                <button
+                  onClick={handleSyncPlatform}
+                  disabled={syncing}
+                  style={{
+                    backgroundColor: 'var(--sec-musica-card-bg, rgba(255,255,255,0.05))',
+                    borderColor: 'var(--sec-musica-border, rgba(229,169,59,0.3))',
+                    color: 'var(--sec-musica-text, #ffffff)'
+                  }}
+                  className="border px-5 py-3 rounded-full text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-honey/50 disabled:opacity-50"
+                >
+                  <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} style={{ color: 'var(--sec-musica-accent, #E5A93B)' }} />
+                  {syncing ? 'Sincronizando APIs...' : 'Sincronizar Plataformas'}
+                </button>
+                <a
+                  href="/callback"
+                  className="border border-[#1DB954]/40 bg-[#1DB954]/10 hover:bg-[#1DB954]/20 text-[#1DB954] px-5 py-3 rounded-full text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 transition-all hover:scale-105"
+                >
+                  <ExternalLink size={14} /> Conectar Spotify
+                </a>
+              </>
             )}
           </div>
         </header>
@@ -489,9 +498,54 @@ const MusicPage: React.FC = () => {
           </motion.div>
 
         ) : (
-          <div className="space-y-24 md:space-y-36">
-            {activeAlbums.map((album) => {
+          <div className="space-y-12">
+            {/* Discography Shelf Selector when multiple releases exist */}
+            {activeAlbums.length > 1 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-[0.35em] text-amber-honey/80 flex items-center gap-2">
+                    <Headphones size={13} /> Catálogo Oficial ({activeAlbums.length} Lanzamientos)
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {activeAlbums.map((alb, idx) => {
+                    const isSelected = (selectedAlbumId ?? activeAlbums[0]?.id) === alb.id;
+                    return (
+                      <button
+                        key={alb.id}
+                        type="button"
+                        onClick={() => setSelectedAlbumId(alb.id)}
+                        className={`group text-left p-3 rounded-3xl border transition-all ${
+                          isSelected
+                            ? 'bg-amber-honey/15 border-amber-honey shadow-lg shadow-amber-honey/10 scale-[1.02]'
+                            : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/25'
+                        }`}
+                      >
+                        <div className="aspect-square rounded-2xl overflow-hidden mb-3 relative border border-white/10">
+                          <AlbumCoverImage src={alb.cover_url} alt={alb.title} />
+                          {idx === 0 && (
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-amber-honey text-black text-[8px] font-black uppercase tracking-wider">
+                              Nuevo
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-black text-white truncate">{alb.title}</p>
+                        <p className="text-[10px] font-mono text-amber-honey/75">
+                          {alb.release_year} • {alb.tracks?.length || 0} pistas
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {(selectedAlbumId
+              ? activeAlbums.filter((a) => a.id === selectedAlbumId)
+              : [activeAlbums[0]]
+            ).filter(Boolean).map((album) => {
               const displayTitle = album.title?.includes('Sinfonías') ? 'Ms Ambar Aleatorio' : album.title;
+              const firstPlayable = album.tracks?.find((t) => Boolean(t.full_audio_url || t.audio_file || t.preview_url));
 
               return (
                 <motion.section
@@ -499,23 +553,42 @@ const MusicPage: React.FC = () => {
                   initial={{ opacity: 0, y: 40 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  className="flex flex-col lg:flex-row items-stretch gap-10 lg:gap-16 amber-glass p-8 md:p-12 rounded-[3rem] border border-white/10"
+                  className="relative overflow-hidden flex flex-col lg:flex-row items-stretch gap-10 lg:gap-16 amber-glass p-6 sm:p-8 md:p-12 rounded-[3rem] border border-white/10 shadow-2xl"
                 >
+                  {/* Ambient Blurred Cover Backdrop */}
+                  <div
+                    className="absolute inset-0 opacity-15 blur-3xl scale-125 pointer-events-none"
+                    style={{
+                      backgroundImage: `url(${album.cover_url || DEFAULT_COVER})`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                    }}
+                  />
+
                   {/* Album Cover Container */}
-                  <div className="w-full lg:w-5/12 relative group max-w-md mx-auto lg:max-w-none flex flex-col justify-between">
-                    <div className="relative z-10 aspect-square rounded-[2.5rem] overflow-hidden border border-amber-honey/20 shadow-2xl">
+                  <div className="w-full lg:w-5/12 relative z-10 group max-w-md mx-auto lg:max-w-none flex flex-col justify-between gap-5">
+                    <div className="relative z-10 aspect-square rounded-[2.5rem] overflow-hidden border border-amber-honey/25 shadow-2xl">
                       <AlbumCoverImage src={album.cover_url} alt={displayTitle} />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 pointer-events-none" />
                       <div className="absolute bottom-6 left-6 right-6 flex justify-between items-end">
-                        <span className="text-amber-honey text-xs font-mono font-bold uppercase tracking-widest bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-amber-honey/30">
+                        <span className="text-amber-honey text-xs font-mono font-bold uppercase tracking-widest bg-black/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-amber-honey/30">
                           {album.release_year}
                         </span>
+                        {firstPlayable && (
+                          <button
+                            type="button"
+                            onClick={() => toggleTrackPlayback(firstPlayable, displayTitle, album.cover_url)}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-honey text-black text-[10px] font-black uppercase tracking-wider shadow-xl hover:scale-105 transition-transform"
+                          >
+                            <Play size={13} fill="currentColor" /> Reproducir
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
 
                   {/* Album Details & Tracks List */}
-                  <div className="flex-1 flex flex-col justify-between">
+                  <div className="relative z-10 flex-1 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between gap-4 mb-2">
                         <span className="text-amber-honey text-xs font-black tracking-[0.4em] block uppercase opacity-70">
@@ -553,19 +626,31 @@ const MusicPage: React.FC = () => {
                                 : 'bg-white/5 border-transparent hover:border-white/15 hover:bg-white/10 text-white/90'
                                 }`}
                             >
-                              <div className="flex items-center gap-4">
-                                <button className="w-8 h-8 rounded-full bg-amber-honey/20 border border-amber-honey/40 flex items-center justify-center text-amber-honey focus:outline-none">
+                              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                                <button className="w-8 h-8 shrink-0 rounded-full bg-amber-honey/20 border border-amber-honey/40 flex items-center justify-center text-amber-honey focus:outline-none">
                                   {isTrackPlaying ? <Pause size={14} /> : <Play size={14} fill="currentColor" className="ml-0.5" />}
                                 </button>
-                                <span className="opacity-40 font-mono text-xs">
+                                <span className="opacity-40 font-mono text-xs shrink-0">
                                   {track.track_number < 10 ? `0${track.track_number}` : track.track_number}
                                 </span>
-                                <span className="text-xs md:text-sm font-black tracking-tight uppercase">
+                                <span className="text-xs md:text-sm font-black tracking-tight uppercase truncate">
                                   {track.title}
                                 </span>
+                                {isTrackPlaying && (
+                                  <span className="inline-flex items-end gap-0.5 h-3 shrink-0" aria-hidden="true">
+                                    <span className="w-0.5 h-2 bg-amber-honey animate-pulse rounded-full" />
+                                    <span className="w-0.5 h-3 bg-amber-honey animate-bounce rounded-full" />
+                                    <span className="w-0.5 h-1.5 bg-amber-honey animate-pulse rounded-full" />
+                                  </span>
+                                )}
                               </div>
 
-                              <div className="flex items-center gap-4 text-xs font-mono opacity-60">
+                              <div className="flex items-center gap-3 sm:gap-4 text-xs font-mono opacity-75 shrink-0">
+                                {(track.full_audio_url || track.audio_file || track.preview_url) && (
+                                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-black uppercase tracking-wider text-amber-honey">
+                                    {track.full_audio_url || track.audio_file ? 'Full' : 'Preview 30s'}
+                                  </span>
+                                )}
                                 <span>{track.duration_display || '3:30'}</span>
                                 <button
                                   onClick={(e) => {
@@ -588,7 +673,7 @@ const MusicPage: React.FC = () => {
                     <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-[10px] uppercase tracking-widest font-black text-amber-honey">
                       <span>Escuchar álbum completo en perfiles oficiales:</span>
                       <div className="flex items-center gap-3">
-                        <a href={OFFICIAL_LINKS.spotify} target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors focus:outline-none">
+                        <a href={album.spotify_url || OFFICIAL_LINKS.spotify} target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors focus:outline-none">
                           Spotify
                         </a>
                         <a href={OFFICIAL_LINKS.appleMusic} target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors focus:outline-none">
@@ -708,7 +793,7 @@ const MusicPage: React.FC = () => {
 
                       <div className="w-full rounded-2xl overflow-hidden shadow-inner border border-white/10 bg-black/40">
                         <iframe
-                          src="https://open.spotify.com/embed/playlist/4SIS3MJKl1MVuumtycPU22?utm_source=generator&si=917272ce4bf54736"
+                          src="https://open.spotify.com/embed/playlist/4SIS3MJKl1MVuumtycPU22?utm_source=generator&theme=0&si=917272ce4bf54736"
                           width="100%"
                           height="352"
                           frameBorder="0"
@@ -719,6 +804,9 @@ const MusicPage: React.FC = () => {
                           className="w-full rounded-2xl min-h-[320px] sm:min-h-[352px]"
                         />
                       </div>
+                      <p className="mt-3 text-[10px] text-[#F4F6F0]/45 font-mono text-center">
+                        Inicia sesión en Spotify en tu navegador para escuchar canciones completas dentro del reproductor embebido.
+                      </p>
                     </div>
                   </IframeErrorBoundary>
 

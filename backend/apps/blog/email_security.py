@@ -27,7 +27,7 @@ DANGEROUS_TAGS = {
 }
 
 ALLOWED_ATTRS = {
-    '*': {'style', 'align', 'class'},
+    '*': {'style', 'align', 'class', 'data-inline-block'},
     'a': {'href', 'title', 'target', 'rel', 'style', 'class'},
     'img': {'src', 'alt', 'width', 'height', 'style', 'class', 'align'},
     'table': {'width', 'cellpadding', 'cellspacing', 'border', 'bgcolor', 'role', 'style', 'align', 'class'},
@@ -42,6 +42,7 @@ ALLOWED_CSS_PROPS = {
     'line-height', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
     'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
     'border', 'border-top', 'border-bottom', 'border-left', 'border-right', 'border-radius',
+    'box-shadow', 'object-fit',
     'width', 'max-width', 'height', 'display', 'vertical-align', 'box-sizing',
     'list-style-type',
 }

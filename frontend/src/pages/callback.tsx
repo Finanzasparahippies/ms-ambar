@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
-import { CheckCircle2, AlertTriangle, Loader2, Music } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Loader2, Music, ExternalLink } from 'lucide-react';
 import api from '../lib/api';
 
 const SpotifyCallbackPage: React.FC = () => {
   const router = useRouter();
-  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'idle' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('Validando autorización de Spotify...');
+  const [connecting, setConnecting] = useState(false);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -21,8 +22,8 @@ const SpotifyCallbackPage: React.FC = () => {
     }
 
     if (!code || !state) {
-      setStatus('error');
-      setMessage('Faltan parámetros de verificación OAuth (code/state).');
+      setStatus('idle');
+      setMessage('Esta ruta procesa automáticamente el retorno de Spotify OAuth. Puedes iniciar la vinculación aquí.');
       return;
     }
 
@@ -65,6 +66,27 @@ const SpotifyCallbackPage: React.FC = () => {
     };
   }, [router.isReady, router.query, router]);
 
+  const handleStartSpotifyOAuth = async () => {
+    setConnecting(true);
+    try {
+      const res = await api.get('/music/spotify/auth-url/');
+      if (res.data?.url) {
+        window.location.href = res.data.url;
+        return;
+      }
+      setStatus('error');
+      setMessage('No se recibió la URL de autorización de Spotify.');
+    } catch (err: any) {
+      setStatus('error');
+      setMessage(
+        err.response?.data?.error ||
+          'Inicia sesión como administrador para autorizar Spotify.'
+      );
+    } finally {
+      setConnecting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#080C0A] text-[#F4F6F0] flex items-center justify-center p-6">
       <Head>
@@ -77,6 +99,8 @@ const SpotifyCallbackPage: React.FC = () => {
             <Loader2 size={26} className="animate-spin" />
           ) : status === 'success' ? (
             <CheckCircle2 size={26} className="text-emerald-400" />
+          ) : status === 'idle' ? (
+            <Music size={26} className="text-[#1DB954]" />
           ) : (
             <AlertTriangle size={26} className="text-red-400" />
           )}
@@ -91,12 +115,25 @@ const SpotifyCallbackPage: React.FC = () => {
               ? 'Conectando con Spotify'
               : status === 'success'
                 ? 'Conexión Exitosa'
-                : 'Error de Vinculación'}
+                : status === 'idle'
+                  ? 'Vincular Cuenta de Spotify'
+                  : 'Error de Vinculación'}
           </h1>
           <p className="text-xs text-[#F4F6F0]/70 leading-relaxed">{message}</p>
         </div>
 
-        <div className="flex items-center justify-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          {status === 'idle' && (
+            <button
+              type="button"
+              onClick={handleStartSpotifyOAuth}
+              disabled={connecting}
+              className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1DB954] hover:brightness-110 text-black text-xs font-black uppercase tracking-wider disabled:opacity-50"
+            >
+              {connecting ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />}
+              Autorizar en Spotify
+            </button>
+          )}
           <Link
             href="/musica"
             className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-black uppercase tracking-wider"

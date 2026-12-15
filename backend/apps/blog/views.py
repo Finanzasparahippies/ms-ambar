@@ -808,9 +808,9 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     default_title_color = '#111113' if card_is_light else '#F4F6F0'
     default_footer_color = '#52525B' if card_is_light else 'rgba(244, 246, 240, 0.35)'
     
-    # Desktop defaults & overrides
-    card_max_width_desktop = custom_styles.get('card_max_width_desktop', '680px')
-    card_padding_desktop = custom_styles.get('card_padding_desktop', '40px')
+    # Desktop defaults & overrides (100% full-width by default)
+    card_max_width_desktop = custom_styles.get('card_max_width_desktop', '100%')
+    card_padding_desktop = custom_styles.get('card_padding_desktop', '32px 24px')
     title_font_size_desktop = custom_styles.get('title_font_size_desktop', '26px')
     body_font_size_desktop = custom_styles.get('body_font_size_desktop', '16px')
     body_alignment_desktop = custom_styles.get('body_alignment', 'center')
@@ -1046,6 +1046,10 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
             tag = match.group(1).lower()
             attrs = match.group(2)
             content = match.group(3)
+
+            # Preserve custom inline image/button blocks inserted inside the body
+            if tag == 'div' and ('data-inline-block' in attrs.lower() or ('background-color' in content.lower() and '<a ' in content.lower())):
+                return match.group(0)
             
             # Determinar alineación
             text_align = alignment
@@ -1202,7 +1206,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
               text-align: {cta_alignment_tablet} !important;
             }}
             .email-body {{
-              padding: 16px 8px !important;
+              padding: 0 !important;
             }}
             .email-header {{
               margin-bottom: 24px !important;
@@ -1262,7 +1266,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
               border-radius: {footer_radius_mobile} !important;
             }}
             .email-body {{
-              padding: 12px 8px !important;
+              padding: 0 !important;
             }}
           }}
           
@@ -1279,10 +1283,10 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
         </div>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{bg_color}" style="background-color: {bg_color}; width: 100%; margin: 0; padding: 0; border-collapse: collapse;">
           <tr>
-            <td align="center" bgcolor="{bg_color}" class="email-body" style="background-color: {bg_color}; padding: 40px 20px; text-align: center;">
-              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 300px; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; {bg_style} border: {border_style}; border-radius: 32px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02); text-align: left; border-collapse: separate;">
+            <td align="center" bgcolor="{bg_color}" class="email-body" style="background-color: {bg_color}; padding: 12px 0; text-align: center;">
+              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 280px; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; {bg_style} border: {border_style}; border-radius: 20px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02); text-align: left; border-collapse: separate;">
                 <tr>
-                  <td bgcolor="{card_bg}" style="background-color: {card_bg}; padding: {card_padding_desktop}; border-radius: 32px; text-align: left;">
+                  <td bgcolor="{card_bg}" style="background-color: {card_bg}; padding: {card_padding_desktop}; border-radius: 20px; text-align: left;">
           
           <!-- Header/Logo -->
           <div class="email-header" style="text-align: center; margin-bottom: 40px;">
@@ -1306,7 +1310,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
           
           <!-- Poem content / Body Block -->
           <div class="email-poem-box" style="color: {body_color}; font-family: {body_font_family}; padding: {body_padding}; border-radius: {body_radius}; {body_bg_style}; margin-bottom: 30px; box-sizing: border-box; text-align: center;">
-            <div class="email-poem-text" style="color: inherit; font-size: {body_font_size_desktop}; line-height: 1.8; text-align: {body_alignment_desktop}; font-style: italic; opacity: 0.9; font-family: inherit; padding: 10px; display: inline-block; max-width: 90%; word-break: break-word; margin-bottom: 25px;">
+            <div class="email-poem-text" style="color: inherit; font-size: {body_font_size_desktop}; line-height: 1.8; text-align: {body_alignment_desktop}; font-style: italic; opacity: 0.9; font-family: inherit; padding: 6px 0; display: block; width: 100%; max-width: 100%; box-sizing: border-box; word-break: break-word; margin-bottom: 25px;">
               {poem_paragraphs}
             </div>
             <!-- Dynamic CTA Button merged inside body container -->

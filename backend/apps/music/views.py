@@ -83,8 +83,10 @@ class AlbumViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Album.objects.exclude(title__in=["Eclipse", "Ambar Vision", "Desierto de Cristal", "Sinfonías de Ámbar"])
-        if not queryset.exists():
-            logger.info("[MUSIC/ALBUMS] No se encontraron álbumes válidos en BD. Iniciando sincronización por defecto.")
+        has_real_spotify = queryset.exclude(spotify_id__isnull=True).exclude(spotify_id='').exclude(spotify_id__startswith='sp_album_').exists()
+        if (not queryset.exists() or not has_real_spotify) and not cache.get("spotify_auto_sync_attempted"):
+            cache.set("spotify_auto_sync_attempted", True, 600)
+            logger.info("[MUSIC/ALBUMS] Sincronizando catálogo real de Spotify/plataformas.")
             MusicIngestionService.sync_platform_metadata("Ms Ambar")
             queryset = Album.objects.exclude(title__in=["Eclipse", "Ambar Vision", "Desierto de Cristal", "Sinfonías de Ámbar"])
         return queryset

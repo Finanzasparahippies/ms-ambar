@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
 import { EmailBackgroundPalette } from '../../components/dashboard/EmailBackgroundPalette';
+import { InlineEmailBlockModal } from '../../components/dashboard/InlineEmailBlockModal';
 import {
   getTemplatePresetColors,
   isLightColor,
@@ -49,6 +50,7 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
+  MousePointerClick,
   Package,
   Palette,
   PieChart,
@@ -677,7 +679,7 @@ export default function AdminDashboard() {
   // Responsive design states
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [isPreviewExpanded, setIsPreviewExpanded] = useState(false);
-  const [campCardMaxWidthDesktop, setCampCardMaxWidthDesktop] = useState('680px');
+  const [campCardMaxWidthDesktop, setCampCardMaxWidthDesktop] = useState('100%');
   const [campCardPaddingDesktop, setCampCardPaddingDesktop] = useState('40px');
   const [campCardPaddingTablet, setCampCardPaddingTablet] = useState('40px');
   const [campCardPaddingMobile, setCampCardPaddingMobile] = useState('16px');
@@ -721,6 +723,8 @@ export default function AdminDashboard() {
   const [previewCampaign, setPreviewCampaign] = useState<Campaign | null>(null);
   const [sendingCampaignId, setSendingCampaignId] = useState<number | null>(null);
   const [testingCampaignId, setTestingCampaignId] = useState<number | null>(null);
+  const [inlineBlockModalMode, setInlineBlockModalMode] = useState<'image' | 'button' | null>(null);
+  const [selectedInlineImg, setSelectedInlineImg] = useState<HTMLImageElement | null>(null);
 
   // Campaign Image/CTA Customization
   const [campImageWidth, setCampImageWidth] = useState('100%');
@@ -1528,7 +1532,7 @@ export default function AdminDashboard() {
       setCampImagePreview(draft.campImagePreview ?? null);
       setCampBgImagePreview(draft.campBgImagePreview ?? null);
       setCampBodyAlignment(draft.campBodyAlignment ?? 'center');
-      setCampCardMaxWidthDesktop(draft.campCardMaxWidthDesktop ?? '680px');
+      setCampCardMaxWidthDesktop(draft.campCardMaxWidthDesktop ?? '100%');
       setCampCardPaddingDesktop(draft.campCardPaddingDesktop ?? '40px');
       setCampCardPaddingTablet(draft.campCardPaddingTablet ?? '40px');
       setCampCardPaddingMobile(draft.campCardPaddingMobile ?? '16px');
@@ -7680,11 +7684,21 @@ export default function AdminDashboard() {
                               </button>
                               <button
                                 type="button"
-                                onClick={handleImageInsert}
-                                className="w-8 h-8 rounded-lg text-white/70 hover:text-white hover:bg-white/5 flex items-center justify-center"
-                                title="Insertar Imagen por URL"
+                                onClick={() => setInlineBlockModalMode('image')}
+                                className="px-2 h-8 rounded-lg text-white/80 hover:text-amber-honey hover:bg-white/5 flex items-center gap-1 text-[10px] font-bold"
+                                title="Insertar Imagen Editable en el Cuerpo"
                               >
-                                <ImageIcon size={14} />
+                                <ImageIcon size={13} />
+                                <span className="hidden sm:inline">Imagen</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setInlineBlockModalMode('button')}
+                                className="px-2 h-8 rounded-lg text-white/80 hover:text-amber-honey hover:bg-white/5 flex items-center gap-1 text-[10px] font-bold"
+                                title="Insertar Botón CTA en el Cuerpo"
+                              >
+                                <MousePointerClick size={13} />
+                                <span className="hidden sm:inline">Botón</span>
                               </button>
                               <div className="relative">
                                 <button
@@ -7723,11 +7737,85 @@ export default function AdminDashboard() {
                               </button>
                             </div>
 
+                            {/* Contextual Inline Image Editor Bar */}
+                            {selectedInlineImg && (
+                              <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-amber-honey/10 border border-amber-honey/30 text-[10px] font-bold text-[#F4F6F0]">
+                                <span className="text-amber-honey uppercase tracking-wider font-black">Imagen seleccionada:</span>
+                                {(['25%', '50%', '75%', '100%'] as const).map((w) => (
+                                  <button
+                                    key={w}
+                                    type="button"
+                                    onClick={() => {
+                                      selectedInlineImg.style.width = w;
+                                      if (campaignEditorRef.current) setCampPoemText(campaignEditorRef.current.innerHTML);
+                                    }}
+                                    className="px-2 py-1 rounded-md bg-white/10 hover:bg-amber-honey hover:text-black transition-colors"
+                                  >
+                                    {w}
+                                  </button>
+                                ))}
+                                <span className="text-white/30">|</span>
+                                {([
+                                  { id: 'left', label: 'Izq', margin: '0 auto 0 0' },
+                                  { id: 'center', label: 'Centro', margin: '0 auto' },
+                                  { id: 'right', label: 'Der', margin: '0 0 0 auto' },
+                                ] as const).map((al) => (
+                                  <button
+                                    key={al.id}
+                                    type="button"
+                                    onClick={() => {
+                                      selectedInlineImg.style.display = 'block';
+                                      selectedInlineImg.style.margin = al.margin;
+                                      if (campaignEditorRef.current) setCampPoemText(campaignEditorRef.current.innerHTML);
+                                    }}
+                                    className="px-2 py-1 rounded-md bg-white/10 hover:bg-amber-honey hover:text-black transition-colors"
+                                  >
+                                    {al.label}
+                                  </button>
+                                ))}
+                                <span className="text-white/30">|</span>
+                                {(['0px', '12px', '24px', '9999px'] as const).map((rad) => (
+                                  <button
+                                    key={rad}
+                                    type="button"
+                                    onClick={() => {
+                                      selectedInlineImg.style.borderRadius = rad;
+                                      if (campaignEditorRef.current) setCampPoemText(campaignEditorRef.current.innerHTML);
+                                    }}
+                                    className="px-2 py-1 rounded-md bg-white/10 hover:bg-amber-honey hover:text-black transition-colors"
+                                  >
+                                    {rad === '9999px' ? 'Círculo' : rad}
+                                  </button>
+                                ))}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const wrapper = selectedInlineImg.closest('[data-inline-block="true"]');
+                                    if (wrapper) wrapper.remove();
+                                    else selectedInlineImg.remove();
+                                    setSelectedInlineImg(null);
+                                    if (campaignEditorRef.current) setCampPoemText(campaignEditorRef.current.innerHTML);
+                                  }}
+                                  className="ml-auto px-2 py-1 rounded-md bg-red-500/20 text-red-300 hover:bg-red-500/40"
+                                >
+                                  Eliminar
+                                </button>
+                              </div>
+                            )}
+
                             {/* Content Editable Area */}
                             <div
                               ref={campaignEditorRef}
                               contentEditable
                               suppressContentEditableWarning
+                              onClick={(e) => {
+                                const target = e.target as HTMLElement;
+                                if (target && target.tagName === 'IMG') {
+                                  setSelectedInlineImg(target as HTMLImageElement);
+                                } else {
+                                  setSelectedInlineImg(null);
+                                }
+                              }}
                               onInput={e => {
                                 const html = e.currentTarget.innerHTML;
                                 if (editorActiveTab === 'body') setCampPoemText(html);
@@ -8770,92 +8858,11 @@ export default function AdminDashboard() {
                                           }}
                                           className="w-6 h-6 rounded-md bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
                                         />
-                                        <input
-                                          type="text"
-                                          value={cta.text_color || ''}
-                                          onChange={e => {
-                                            const newCtas = [...campCtas];
-                                            newCtas[idx].text_color = e.target.value;
-                                            setCampCtas(newCtas);
-                                          }}
-                                          placeholder="#030303"
-                                          className="w-full bg-white/5 text-[#F4F6F0] border border-white/10 rounded-lg px-2 py-1 text-[10px] focus:outline-none"
-                                        />
-                                      </div>
-                                    </div>
-
-                                    <div className="space-y-1">
-                                      <label className="text-[8px] text-[#F4F6F0]/50 uppercase tracking-widest font-black block pl-1">Redondeado</label>
-                                      <select
-                                        value={cta.radius || '8px'}
-                                        onChange={e => {
-                                          const newCtas = [...campCtas];
-                                          newCtas[idx].radius = e.target.value;
-                                          setCampCtas(newCtas);
-                                        }}
-                                        className="w-full bg-[#121915] border border-white/10 rounded-lg px-2 py-1 text-[10px] outline-none text-[#F4F6F0]"
-                                      >
-                                        <option value="0px">Recto (0px)</option>
-                                        <option value="4px">Sutil (4px)</option>
-                                        <option value="8px">Elegante (8px)</option>
-                                        <option value="12px">Redondo (12px)</option>
-                                        <option value="20px">Total (20px)</option>
-                                      </select>
-                                    </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1 border-t border-white/5">
-                                    <div className="space-y-1">
-                                      <label className="text-[8px] text-[#F4F6F0]/50 uppercase tracking-widest font-black block pl-1">Tamaño / Relleno</label>
-                                      <select
-                                        value={cta.padding_size || 'medium'}
-                                        onChange={e => {
-                                          const newCtas = [...campCtas];
-                                          newCtas[idx].padding_size = e.target.value;
-                                          setCampCtas(newCtas);
-                                        }}
-                                        className="w-full bg-[#121915] border border-white/10 rounded-lg px-2 py-1 text-[10px] outline-none text-[#F4F6F0]"
-                                      >
-                                        <option value="small">Pequeño (S)</option>
-                                        <option value="medium">Mediano (M)</option>
-                                        <option value="large">Grande (L)</option>
-                                      </select>
-                                    </div>
-
-                                    <div className="space-y-1">
-                                      <label className="text-[8px] text-[#F4F6F0]/50 uppercase tracking-widest font-black block pl-1">Glow / Sombra</label>
-                                      <select
-                                        value={cta.shadow_style || 'default'}
-                                        onChange={e => {
-                                          const newCtas = [...campCtas];
-                                          newCtas[idx].shadow_style = e.target.value;
-                                          setCampCtas(newCtas);
-                                        }}
-                                        className="w-full bg-[#121915] border border-white/10 rounded-lg px-2 py-1 text-[10px] outline-none text-[#F4F6F0]"
-                                      >
-                                        <option value="none">Sin Sombra</option>
-                                        <option value="sutil">Sutil</option>
-                                        <option value="default">Estándar</option>
-                                        <option value="glow">Brillo Ámbar</option>
-                                        <option value="hard">Sólida Retro</option>
-                                      </select>
-                                    </div>
-
-                                    <div className="space-y-1">
-                                      <label className="text-[8px] text-[#F4F6F0]/50 uppercase tracking-widest font-black block pl-1">Grosor Borde</label>
-                                      <select
-                                        value={cta.border_width || '0px'}
-                                        onChange={e => {
-                                          const newCtas = [...campCtas];
-                                          newCtas[idx].border_width = e.target.value;
-                                          setCampCtas(newCtas);
-                                        }}
-                                        className="w-full bg-[#121915] border border-white/10 rounded-lg px-2 py-1 text-[10px] outline-none text-[#F4F6F0]"
-                                      >
-                                        <option value="0px">Sin Borde</option>
-                                        <option value="1px">Fino (1px)</option>
-                                        <option value="2px">Medio (2px)</option>
-                                        <option value="3px">Grueso (3px)</option>
+                                        <input>
+                                          <option value="1px">Fino (1px)</option>
+                                          <option value="2px">Medio (2px)</option>
+                                          <option value="3px">Grueso (3px)</option>
+                                        </input>
                                       </select>
                                     </div>
 
@@ -9122,14 +9129,14 @@ export default function AdminDashboard() {
                             data-email-canvas="true"
                             className="overflow-y-auto custom-scroll"
                             style={{
-                              padding: previewViewport === 'mobile' ? '12px 8px' : '16px',
+                              padding: previewViewport === 'mobile' ? '0' : '8px 0',
                               backgroundColor: activeEmailBg,
                             }}
                           >
                             <div style={{
-                              maxWidth: previewViewport === 'mobile' ? '100%' : previewViewport === 'tablet' ? '100%' : (campCardMaxWidthDesktop || '600px'),
+                              maxWidth: previewViewport === 'mobile' ? '100%' : previewViewport === 'tablet' ? '100%' : (campCardMaxWidthDesktop || '100%'),
                               width: '100%',
-                              minWidth: '300px',
+                              minWidth: '280px',
                               boxSizing: 'border-box',
                               margin: '0 auto',
                               backgroundColor: activeCardBg,
@@ -9238,8 +9245,9 @@ export default function AdminDashboard() {
                                     boxSizing: 'border-box',
                                     marginBottom: '20px',
                                     textAlign: (previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) as any,
-                                    display: 'inline-block',
-                                    maxWidth: '90%',
+                                    display: 'block',
+                                    width: '100%',
+                                    maxWidth: '100%',
                                     wordBreak: 'break-word'
                                   }}
                                   dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(formatCampaignText(campPoemText, campTextMode, previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>') }}
@@ -9608,12 +9616,12 @@ export default function AdminDashboard() {
                         const modalCardIsLight = isLightColor(modalCardBg);
                         return (
                           <div data-email-canvas="true" className="flex-1 overflow-y-auto custom-scroll" style={{
-                            padding: modalPreviewViewport === 'mobile' ? '12px 8px' : '20px',
+                            padding: modalPreviewViewport === 'mobile' ? '0' : '8px 0',
                             backgroundColor: modalEmailBg
                           }}>
                             <div style={{
                               width: modalPreviewViewport === 'mobile' ? '375px' : modalPreviewViewport === 'tablet' ? '768px' : '100%',
-                              maxWidth: modalPreviewViewport === 'mobile' ? '100%' : modalPreviewViewport === 'tablet' ? '100%' : (styles.card_max_width_desktop || '600px'),
+                              maxWidth: modalPreviewViewport === 'mobile' ? '100%' : modalPreviewViewport === 'tablet' ? '100%' : (styles.card_max_width_desktop || '100%'),
                               minWidth: '300px',
                               boxSizing: 'border-box',
                               margin: '0 auto',
@@ -9878,6 +9886,16 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
+
+      <InlineEmailBlockModal
+        mode={inlineBlockModalMode}
+        templateImages={templateImages}
+        resolveMediaUrl={resolveMediaUrl}
+        onClose={() => setInlineBlockModalMode(null)}
+        onInsertHtml={(html) => {
+          insertHtmlIntoEditor(html);
+        }}
+      />
 
       {/* User Profile Edit Modal */}
       {isProfileModalOpen && (
