@@ -16,6 +16,9 @@ import {
   BorderRadiusScale,
   SurfaceStyle,
   ButtonVariant,
+  ButtonShape,
+  ButtonStyle,
+  ButtonAnimation,
   isValidHexColor,
 } from '../context/EventThemeContext';
 import {
@@ -68,6 +71,30 @@ const SECTION_LABELS: Record<string, string> = {
   navbar: 'Navegación (Navbar)',
   footer: 'Pie de Página (Footer)',
 };
+
+const BUTTON_SHAPE_ITEMS: { id: ButtonShape; label: string; radius: string }[] = [
+  { id: 'PILL', label: 'Cápsula', radius: '9999px' },
+  { id: 'ROUNDED', label: 'Moderno', radius: '12px' },
+  { id: 'SOFT', label: 'Suave', radius: '6px' },
+  { id: 'SHARP', label: 'Recto', radius: '2px' },
+  { id: 'CHAMFERED', label: 'Biselado', radius: '0px' },
+];
+
+const BUTTON_STYLE_ITEMS: { id: ButtonStyle; label: string }[] = [
+  { id: 'SOLID', label: 'Sólido' },
+  { id: 'GRADIENT', label: 'Degradado' },
+  { id: 'OUTLINE', label: 'Contorno' },
+  { id: 'GLASS', label: 'Cristal' },
+  { id: 'NEON_GLOW', label: 'Neón' },
+];
+
+const BUTTON_ANIM_ITEMS: { id: ButtonAnimation; label: string }[] = [
+  { id: 'NONE', label: 'Ninguna' },
+  { id: 'MAGNETIC_LIFT', label: 'Elevación' },
+  { id: 'SHIMMER', label: 'Destello' },
+  { id: 'PULSE_GLOW', label: 'Pulso' },
+  { id: 'BORDER_BEAM', label: 'Borde' },
+];
 
 const MAX_HISTORY = 30;
 
@@ -276,6 +303,12 @@ export const LiveThemeOverlay: React.FC = () => {
       theme.borderRadiusScale !== serverTheme.borderRadiusScale ||
       theme.surfaceStyle !== serverTheme.surfaceStyle ||
       theme.buttonVariant !== serverTheme.buttonVariant ||
+      theme.buttonBg !== serverTheme.buttonBg ||
+      theme.buttonBgEnd !== serverTheme.buttonBgEnd ||
+      theme.buttonText !== serverTheme.buttonText ||
+      theme.buttonShape !== serverTheme.buttonShape ||
+      theme.buttonStyle !== serverTheme.buttonStyle ||
+      theme.buttonAnimation !== serverTheme.buttonAnimation ||
       theme.themeMode !== serverTheme.themeMode ||
       JSON.stringify(theme.sectionThemes || {}) !== JSON.stringify(serverTheme.sectionThemes || {})
     );
@@ -290,6 +323,12 @@ export const LiveThemeOverlay: React.FC = () => {
   const accentPrimary = theme.accentPrimary || theme.primaryColor || '#E5A93B';
   const accentSecondary = theme.accentSecondary || theme.secondaryColor || '#22A6B7';
   const headingColor = theme.headingColor || accentPrimary;
+  const buttonBg = theme.buttonBg || accentPrimary;
+  const buttonBgEnd = theme.buttonBgEnd || accentSecondary;
+  const buttonText = theme.buttonText || getAccessibleTextColor(buttonBg, bgPrimary);
+  const buttonShape: ButtonShape = theme.buttonShape || 'ROUNDED';
+  const buttonStyle: ButtonStyle = theme.buttonStyle || 'SOLID';
+  const buttonAnimation: ButtonAnimation = theme.buttonAnimation || 'MAGNETIC_LIFT';
 
   const textBgRatio = getContrastRatio(textPrimary, bgPrimary);
   const textBgLevel = getWcagLevel(textBgRatio);
@@ -363,6 +402,12 @@ export const LiveThemeOverlay: React.FC = () => {
           border_radius_scale: theme.borderRadiusScale || 'soft',
           surface_style: theme.surfaceStyle || 'glass_subtle',
           button_variant: theme.buttonVariant || 'solid',
+          button_bg: buttonBg,
+          button_bg_end: buttonBgEnd,
+          button_text: buttonText,
+          button_shape: buttonShape,
+          button_style: buttonStyle,
+          button_animation: buttonAnimation,
           theme_mode: theme.themeMode || 'global',
           background_end: bgPrimary,
           section_themes: theme.sectionThemes || {},
@@ -872,23 +917,152 @@ export const LiveThemeOverlay: React.FC = () => {
 
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-white/70 mb-1.5">
-                    Estilo de Botones
+                    Personalización de Botones
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(['solid', 'gradient', 'outline'] as ButtonVariant[]).map(b => (
-                      <button
-                        key={b}
-                        type="button"
-                        onClick={() => applyDraftWithHistory({ buttonVariant: b })}
-                        className={`min-h-[44px] rounded-xl border text-xs font-bold capitalize ${
-                          theme.buttonVariant === b
-                            ? 'bg-[#E5A93B] text-black border-[#E5A93B]'
-                            : 'bg-[#12161B] text-white/75 border-white/15'
-                        }`}
-                      >
-                        {b}
-                      </button>
-                    ))}
+                  <div className="p-3 rounded-xl bg-[#12161B] border border-white/10 space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-white/80">Fondo Botón</span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={isValidHexColor(buttonBg) ? buttonBg : '#E5A93B'}
+                            onChange={e => {
+                              const val = e.target.value.toUpperCase();
+                              applyDraftWithHistory({
+                                buttonBg: val,
+                                buttonText: getAccessibleTextColor(val, bgPrimary),
+                              });
+                            }}
+                            className="w-8 h-8 rounded bg-transparent border-0 cursor-pointer"
+                          />
+                          <input
+                            type="text"
+                            value={buttonBg}
+                            onChange={e => applyDraftWithHistory({ buttonBg: e.target.value })}
+                            className="w-24 min-h-[34px] bg-[#0B0D10] border border-white/15 rounded-lg px-2 text-xs font-mono text-white"
+                          />
+                        </div>
+                      </div>
+
+                      {buttonStyle === 'GRADIENT' && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs text-white/80">Degradado Fin</span>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="color"
+                              value={isValidHexColor(buttonBgEnd) ? buttonBgEnd : '#22A6B7'}
+                              onChange={e =>
+                                applyDraftWithHistory({ buttonBgEnd: e.target.value.toUpperCase() })
+                              }
+                              className="w-8 h-8 rounded bg-transparent border-0 cursor-pointer"
+                            />
+                            <input
+                              type="text"
+                              value={buttonBgEnd}
+                              onChange={e => applyDraftWithHistory({ buttonBgEnd: e.target.value })}
+                              className="w-24 min-h-[34px] bg-[#0B0D10] border border-white/15 rounded-lg px-2 text-xs font-mono text-white"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-white/80">Texto Botón</span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={isValidHexColor(buttonText) ? buttonText : '#080C0A'}
+                            onChange={e =>
+                              applyDraftWithHistory({ buttonText: e.target.value.toUpperCase() })
+                            }
+                            className="w-8 h-8 rounded bg-transparent border-0 cursor-pointer"
+                          />
+                          <input
+                            type="text"
+                            value={buttonText}
+                            onChange={e => applyDraftWithHistory({ buttonText: e.target.value })}
+                            className="w-24 min-h-[34px] bg-[#0B0D10] border border-white/15 rounded-lg px-2 text-xs font-mono text-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-white/60 mb-1.5">
+                        Forma
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {BUTTON_SHAPE_ITEMS.map(s => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => applyDraftWithHistory({ buttonShape: s.id })}
+                            className={`min-h-[40px] px-2 rounded-lg border text-[11px] font-bold flex flex-col items-center justify-center gap-1 ${
+                              buttonShape === s.id
+                                ? 'bg-[#E5A93B] text-black border-[#E5A93B]'
+                                : 'bg-[#0B0D10] text-white/80 border-white/15'
+                            }`}
+                          >
+                            <span
+                              className="w-6 h-2.5 border border-current"
+                              style={{
+                                borderRadius: s.radius,
+                                clipPath:
+                                  s.id === 'CHAMFERED'
+                                    ? 'polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px)'
+                                    : undefined,
+                              }}
+                            />
+                            <span>{s.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-white/60 mb-1.5">
+                        Estilo Visual
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {BUTTON_STYLE_ITEMS.map(st => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => applyDraftWithHistory({ buttonStyle: st.id })}
+                            className={`min-h-[38px] px-2 rounded-lg border text-[11px] font-bold ${
+                              buttonStyle === st.id
+                                ? 'bg-[#E5A93B] text-black border-[#E5A93B]'
+                                : 'bg-[#0B0D10] text-white/80 border-white/15'
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-white/60 mb-1.5">
+                        Animación
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {BUTTON_ANIM_ITEMS.map(an => (
+                          <button
+                            key={an.id}
+                            type="button"
+                            onClick={() => applyDraftWithHistory({ buttonAnimation: an.id })}
+                            className={`min-h-[38px] px-2 rounded-lg border text-[11px] font-bold ${
+                              buttonAnimation === an.id
+                                ? 'bg-[#E5A93B] text-black border-[#E5A93B]'
+                                : 'bg-[#0B0D10] text-white/80 border-white/15'
+                            }`}
+                          >
+                            {an.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

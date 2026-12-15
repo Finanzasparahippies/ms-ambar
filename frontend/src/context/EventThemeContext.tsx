@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import axios from 'axios';
-import { getApiUrl, getRelativeLuminance } from '../lib/utils';
+import { getApiUrl, getRelativeLuminance, getAccessibleTextColor } from '../lib/utils';
 
 export interface SectionThemeSpec {
   bg_color?: string;
@@ -52,6 +52,9 @@ export interface SectionThemeSpec {
 export type BorderRadiusScale = 'sharp' | 'modern' | 'soft' | 'pill';
 export type SurfaceStyle = 'solid' | 'glass_subtle' | 'glass_deep';
 export type ButtonVariant = 'solid' | 'gradient' | 'outline';
+export type ButtonShape = 'PILL' | 'ROUNDED' | 'SOFT' | 'SHARP' | 'CHAMFERED';
+export type ButtonStyle = 'SOLID' | 'GRADIENT' | 'OUTLINE' | 'GLASS' | 'NEON_GLOW';
+export type ButtonAnimation = 'NONE' | 'MAGNETIC_LIFT' | 'SHIMMER' | 'PULSE_GLOW' | 'BORDER_BEAM';
 
 export interface ThemeConfig {
   presetName?: string;
@@ -85,7 +88,11 @@ export interface ThemeConfig {
   headingColor?: string;
   subtitleColor?: string;
   buttonBg?: string;
+  buttonBgEnd?: string;
   buttonText?: string;
+  buttonShape?: ButtonShape;
+  buttonStyle?: ButtonStyle;
+  buttonAnimation?: ButtonAnimation;
   buttonHoverBg?: string;
   buttonHoverText?: string;
   buttonFocusRing?: string;
@@ -212,6 +219,9 @@ const ALLOWED_FONT_BODIES = new Set(['outfit', 'inter', 'dm-sans', 'plus-jakarta
 const ALLOWED_RADIUS_SCALES = new Set<BorderRadiusScale>(['sharp', 'modern', 'soft', 'pill']);
 const ALLOWED_SURFACE_STYLES = new Set<SurfaceStyle>(['solid', 'glass_subtle', 'glass_deep']);
 const ALLOWED_BUTTON_VARIANTS = new Set<ButtonVariant>(['solid', 'gradient', 'outline']);
+const ALLOWED_BUTTON_SHAPES = new Set<ButtonShape>(['PILL', 'ROUNDED', 'SOFT', 'SHARP', 'CHAMFERED']);
+const ALLOWED_BUTTON_STYLES = new Set<ButtonStyle>(['SOLID', 'GRADIENT', 'OUTLINE', 'GLASS', 'NEON_GLOW']);
+const ALLOWED_BUTTON_ANIMATIONS = new Set<ButtonAnimation>(['NONE', 'MAGNETIC_LIFT', 'SHIMMER', 'PULSE_GLOW', 'BORDER_BEAM']);
 
 function sanitizePreviewPayload(raw: unknown): Partial<ThemeConfig> | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -222,7 +232,7 @@ function sanitizePreviewPayload(raw: unknown): Partial<ThemeConfig> | null {
     'bgPrimary', 'bgSurface', 'textPrimary', 'textMuted',
     'accentPrimary', 'accentSecondary', 'headingColor',
     'primaryColor', 'secondaryColor', 'backgroundStart', 'backgroundEnd',
-    'cardBackground', 'textColor', 'buttonBg', 'buttonText',
+    'cardBackground', 'textColor', 'buttonBg', 'buttonBgEnd', 'buttonText',
   ];
   for (const k of hexKeys) {
     if (typeof src[k] === 'string' && isValidHexColor(src[k])) {
@@ -244,6 +254,15 @@ function sanitizePreviewPayload(raw: unknown): Partial<ThemeConfig> | null {
   }
   if (typeof src.buttonVariant === 'string' && ALLOWED_BUTTON_VARIANTS.has(src.buttonVariant as ButtonVariant)) {
     safe.buttonVariant = src.buttonVariant as ButtonVariant;
+  }
+  if (typeof src.buttonShape === 'string' && ALLOWED_BUTTON_SHAPES.has(src.buttonShape as ButtonShape)) {
+    safe.buttonShape = src.buttonShape as ButtonShape;
+  }
+  if (typeof src.buttonStyle === 'string' && ALLOWED_BUTTON_STYLES.has(src.buttonStyle as ButtonStyle)) {
+    safe.buttonStyle = src.buttonStyle as ButtonStyle;
+  }
+  if (typeof src.buttonAnimation === 'string' && ALLOWED_BUTTON_ANIMATIONS.has(src.buttonAnimation as ButtonAnimation)) {
+    safe.buttonAnimation = src.buttonAnimation as ButtonAnimation;
   }
   if (typeof src.logoUrl === 'string' && isSafeAssetUrl(src.logoUrl)) {
     safe.logoUrl = src.logoUrl.trim();
@@ -326,7 +345,11 @@ const DEFAULT_THEME: ThemeConfig = {
   headingColor: '#E5A93B',
   subtitleColor: '#F4F6F0',
   buttonBg: '#E5A93B',
+  buttonBgEnd: '#22A6B7',
   buttonText: '#080C0A',
+  buttonShape: 'ROUNDED',
+  buttonStyle: 'SOLID',
+  buttonAnimation: 'MAGNETIC_LIFT',
   buttonHoverBg: '#FFC048',
   buttonHoverText: '#080C0A',
   buttonFocusRing: '#E5A93B',
@@ -453,7 +476,11 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
       headingColor: d.heading_color || accentPrimary,
       subtitleColor: d.subtitle_color || textPrimary,
       buttonBg: d.button_bg || accentPrimary,
-      buttonText: d.button_text || bgPrimary,
+      buttonBgEnd: d.button_bg_end || accentSecondary,
+      buttonText: d.button_text || getAccessibleTextColor(d.button_bg || accentPrimary, bgPrimary),
+      buttonShape: (ALLOWED_BUTTON_SHAPES.has(d.button_shape) ? d.button_shape : 'ROUNDED') as ButtonShape,
+      buttonStyle: (ALLOWED_BUTTON_STYLES.has(d.button_style) ? d.button_style : 'SOLID') as ButtonStyle,
+      buttonAnimation: (ALLOWED_BUTTON_ANIMATIONS.has(d.button_animation) ? d.button_animation : 'MAGNETIC_LIFT') as ButtonAnimation,
       buttonHoverBg: d.button_hover_bg || DEFAULT_THEME.buttonHoverBg,
       buttonHoverText: d.button_hover_text || DEFAULT_THEME.buttonHoverText,
       buttonFocusRing: d.button_focus_ring || accentPrimary,
@@ -536,6 +563,34 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     root.style.setProperty('--subtitle-color', cfg.subtitleColor || textMutedHex);
     root.style.setProperty('--button-bg', cfg.buttonBg || accentHex);
     root.style.setProperty('--button-text', cfg.buttonText || bgPrimaryHex);
+
+    // Unified PaaS Button Engine Tokens
+    const btnBgHex = isValidHexColor(cfg.buttonBg) ? cfg.buttonBg! : accentHex;
+    const btnBgEndHex = isValidHexColor(cfg.buttonBgEnd) ? cfg.buttonBgEnd! : secondaryHex;
+    const btnTextHex = isValidHexColor(cfg.buttonText)
+      ? cfg.buttonText!
+      : getAccessibleTextColor(btnBgHex, bgPrimaryHex);
+    const btnBgRgb = hexToRgbChannels(btnBgHex, primaryRgb);
+    const btnShape = cfg.buttonShape || 'ROUNDED';
+    const btnStyle = cfg.buttonStyle || 'SOLID';
+    const btnAnim = cfg.buttonAnimation || 'MAGNETIC_LIFT';
+
+    let btnRadius = '12px';
+    if (btnShape === 'PILL') btnRadius = '9999px';
+    else if (btnShape === 'SOFT') btnRadius = '6px';
+    else if (btnShape === 'SHARP') btnRadius = '2px';
+    else if (btnShape === 'CHAMFERED') btnRadius = '0px';
+
+    root.style.setProperty('--btn-bg', btnBgHex);
+    root.style.setProperty('--btn-bg-end', btnBgEndHex);
+    root.style.setProperty('--btn-bg-rgb', btnBgRgb);
+    root.style.setProperty('--btn-text', btnTextHex);
+    root.style.setProperty('--btn-radius', btnRadius);
+    root.style.setProperty('--btn-border', btnBgHex);
+    root.style.setProperty('--btn-glow', `rgb(${btnBgRgb} / 0.45)`);
+    root.setAttribute('data-btn-shape', btnShape);
+    root.setAttribute('data-btn-style', btnStyle);
+    root.setAttribute('data-btn-anim', btnAnim);
     root.style.setProperty('--button-hover-bg', accentHoverHex);
     root.style.setProperty('--button-hover-text', cfg.buttonHoverText || '#080C0A');
     root.style.setProperty('--button-focus-ring', cfg.buttonFocusRing || accentHex);

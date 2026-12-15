@@ -1,5 +1,6 @@
 import React from 'react';
 import { useEventTheme, useSectionTheme } from '../context/EventThemeContext';
+import { getAccessibleTextColor } from '../lib/utils';
 
 interface ThemedSectionProps {
   sectionKey: string;
@@ -58,6 +59,20 @@ export const ThemedSection: React.FC<ThemedSectionProps> = ({
     '--button-text': buttonText,
     '--border-color': borderColor || 'rgb(229 169 59 / 0.25)',
   };
+
+  // Propagate section-scoped button override to --btn-* tokens when overridden
+  if (spec.button_bg) {
+    const secBtnRgb = hexToRgb(spec.button_bg);
+    customVars['--btn-bg'] = spec.button_bg;
+    customVars['--btn-border'] = spec.button_bg;
+    if (secBtnRgb) {
+      customVars['--btn-bg-rgb'] = secBtnRgb;
+      customVars['--btn-glow'] = `rgb(${secBtnRgb} / 0.45)`;
+    }
+    customVars['--btn-text'] = spec.button_text || getAccessibleTextColor(spec.button_bg);
+  } else if (spec.button_text) {
+    customVars['--btn-text'] = spec.button_text;
+  }
 
   const rgbPrimary = hexToRgb(accentColor || headingColor);
   if (rgbPrimary) {

@@ -14,6 +14,9 @@ import {
   BorderRadiusScale,
   SurfaceStyle,
   ButtonVariant,
+  ButtonShape,
+  ButtonStyle,
+  ButtonAnimation,
   EXECUTIVE_PRESETS,
   ExecutivePreset,
   isValidHexColor,
@@ -286,6 +289,12 @@ export const ThemeManager: React.FC = () => {
   const [borderRadiusScale, setBorderRadiusScale] = useState<BorderRadiusScale>('soft');
   const [surfaceStyle, setSurfaceStyle] = useState<SurfaceStyle>('glass_subtle');
   const [buttonVariant, setButtonVariant] = useState<ButtonVariant>('solid');
+  const [buttonBg, setButtonBg] = useState<string>('#E5A93B');
+  const [buttonBgEnd, setButtonBgEnd] = useState<string>('#22A6B7');
+  const [buttonText, setButtonText] = useState<string>('#080C0A');
+  const [buttonShape, setButtonShape] = useState<ButtonShape>('ROUNDED');
+  const [buttonStyle, setButtonStyle] = useState<ButtonStyle>('SOLID');
+  const [buttonAnimation, setButtonAnimation] = useState<ButtonAnimation>('MAGNETIC_LIFT');
   const [logoUrl, setLogoUrl] = useState<string>('/logos/ms_ambar_logo_b.png');
   const [faviconUrl, setFaviconUrl] = useState<string>('/favicon.ico');
 
@@ -317,6 +326,12 @@ export const ThemeManager: React.FC = () => {
     setBorderRadiusScale(cfg.borderRadiusScale || 'soft');
     setSurfaceStyle(cfg.surfaceStyle || 'glass_subtle');
     setButtonVariant(cfg.buttonVariant || 'solid');
+    setButtonBg(cfg.buttonBg || cfg.accentPrimary || '#E5A93B');
+    setButtonBgEnd(cfg.buttonBgEnd || cfg.accentSecondary || '#22A6B7');
+    setButtonText(cfg.buttonText || '#080C0A');
+    setButtonShape(cfg.buttonShape || 'ROUNDED');
+    setButtonStyle(cfg.buttonStyle || 'SOLID');
+    setButtonAnimation(cfg.buttonAnimation || 'MAGNETIC_LIFT');
     setLogoUrl(cfg.logoUrl || '/logos/ms_ambar_logo_b.png');
     setFaviconUrl(cfg.faviconUrl || '/favicon.ico');
     setThemeMode(cfg.themeMode || 'global');
@@ -365,8 +380,12 @@ export const ThemeManager: React.FC = () => {
         cardBackground: bgSurface,
         textColor: textPrimary,
         headingColor,
-        buttonBg: accentPrimary,
-        buttonText: getAccessibleTextColor(accentPrimary, bgPrimary),
+        buttonBg,
+        buttonBgEnd,
+        buttonText,
+        buttonShape,
+        buttonStyle,
+        buttonAnimation,
         fontPreset: fontHeading,
         particleShape,
         particleDensity,
@@ -382,8 +401,9 @@ export const ThemeManager: React.FC = () => {
     };
   }, [
     presetName, bgPrimary, bgSurface, textPrimary, textMuted, accentPrimary, accentSecondary,
-    headingColor, fontHeading, fontBody, borderRadiusScale, surfaceStyle, buttonVariant, logoUrl,
-    faviconUrl, themeMode, particleShape, particleDensity, particleSpeed, particleColor,
+    headingColor, fontHeading, fontBody, borderRadiusScale, surfaceStyle, buttonVariant,
+    buttonBg, buttonBgEnd, buttonText, buttonShape, buttonStyle, buttonAnimation,
+    logoUrl, faviconUrl, themeMode, particleShape, particleDensity, particleSpeed, particleColor,
     particleShadow, sectionThemes, setThemeOverride,
   ]);
 
@@ -481,6 +501,12 @@ export const ThemeManager: React.FC = () => {
       border_radius_scale: borderRadiusScale,
       surface_style: surfaceStyle,
       button_variant: buttonVariant,
+      button_bg: buttonBg,
+      button_bg_end: buttonBgEnd,
+      button_text: buttonText,
+      button_shape: buttonShape,
+      button_style: buttonStyle,
+      button_animation: buttonAnimation,
       logo_url: logoUrl,
       favicon_url: faviconUrl,
       theme_mode: themeMode,
@@ -805,6 +831,116 @@ export const ThemeManager: React.FC = () => {
                     {opt.label}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-3 border-t border-white/10">
+              <label className="block text-[10px] font-black uppercase tracking-wider text-amber-honey">
+                Personalización de Botones (Color, Forma, Estilo y Animación)
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <span className="block text-[10px] font-bold text-white/65 mb-1">Fondo Botón</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={isValidHexColor(buttonBg) ? buttonBg : '#E5A93B'}
+                      onChange={e => {
+                        const val = e.target.value.toUpperCase();
+                        setButtonBg(val);
+                        setButtonText(getAccessibleTextColor(val, bgPrimary));
+                        markDirty();
+                      }}
+                      className="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={buttonBg}
+                      onChange={e => { setButtonBg(e.target.value); markDirty(); }}
+                      className="min-h-[38px] bg-[#0d110e] border border-white/20 rounded-xl px-2 text-xs font-mono text-white w-full"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-white/65 mb-1">Degradado Fin</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={isValidHexColor(buttonBgEnd) ? buttonBgEnd : '#22A6B7'}
+                      onChange={e => { setButtonBgEnd(e.target.value.toUpperCase()); markDirty(); }}
+                      className="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={buttonBgEnd}
+                      onChange={e => { setButtonBgEnd(e.target.value); markDirty(); }}
+                      className="min-h-[38px] bg-[#0d110e] border border-white/20 rounded-xl px-2 text-xs font-mono text-white w-full"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-white/65 mb-1">Texto Botón</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={isValidHexColor(buttonText) ? buttonText : '#080C0A'}
+                      onChange={e => { setButtonText(e.target.value.toUpperCase()); markDirty(); }}
+                      className="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={buttonText}
+                      onChange={e => { setButtonText(e.target.value); markDirty(); }}
+                      className="min-h-[38px] bg-[#0d110e] border border-white/20 rounded-xl px-2 text-xs font-mono text-white w-full"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <span className="block text-[10px] font-bold text-white/65 mb-1">Forma</span>
+                  <select
+                    value={buttonShape}
+                    onChange={e => { setButtonShape(e.target.value as ButtonShape); markDirty(); }}
+                    className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-bold text-white"
+                  >
+                    <option value="PILL">Cápsula (9999px)</option>
+                    <option value="ROUNDED">Moderno (12px)</option>
+                    <option value="SOFT">Suave (6px)</option>
+                    <option value="SHARP">Ejecutivo Recto (2px)</option>
+                    <option value="CHAMFERED">Biselado Geométrico</option>
+                  </select>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-white/65 mb-1">Estilo Visual</span>
+                  <select
+                    value={buttonStyle}
+                    onChange={e => { setButtonStyle(e.target.value as ButtonStyle); markDirty(); }}
+                    className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-bold text-white"
+                  >
+                    <option value="SOLID">Sólido Ejecutivo</option>
+                    <option value="GRADIENT">Degradado Dinámico</option>
+                    <option value="OUTLINE">Contorno Minimalista</option>
+                    <option value="GLASS">Cristal Translúcido</option>
+                    <option value="NEON_GLOW">Aura Luminosa</option>
+                  </select>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-white/65 mb-1">Animación</span>
+                  <select
+                    value={buttonAnimation}
+                    onChange={e => { setButtonAnimation(e.target.value as ButtonAnimation); markDirty(); }}
+                    className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-bold text-white"
+                  >
+                    <option value="NONE">Estático / Suave</option>
+                    <option value="MAGNETIC_LIFT">Elevación 1.03x</option>
+                    <option value="SHIMMER">Destello Diagonal</option>
+                    <option value="PULSE_GLOW">Pulso Luminoso</option>
+                    <option value="BORDER_BEAM">Haz en Contorno</option>
+                  </select>
+                </div>
               </div>
             </div>
 

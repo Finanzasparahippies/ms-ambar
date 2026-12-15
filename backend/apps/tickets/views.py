@@ -1452,6 +1452,12 @@ class ResetThemeView(APIView):
         settings_obj.border_radius_scale = 'soft'
         settings_obj.surface_style = 'glass_subtle'
         settings_obj.button_variant = 'solid'
+        settings_obj.button_bg = '#E5A93B'
+        settings_obj.button_bg_end = '#22A6B7'
+        settings_obj.button_text = '#080C0A'
+        settings_obj.button_shape = 'ROUNDED'
+        settings_obj.button_style = 'SOLID'
+        settings_obj.button_animation = 'MAGNETIC_LIFT'
         settings_obj.logo_url = '/logos/ms_ambar_logo_b.png'
         settings_obj.favicon_url = '/favicon.ico'
         # Sync legacy fields

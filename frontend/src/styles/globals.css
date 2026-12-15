@@ -319,11 +319,123 @@ textarea::placeholder {
   }
 
   .btn-amber {
-    background-color: var(--color-accent, var(--primary-color, #E5A93B));
-    color: var(--color-bg-primary, var(--background-start, #080c0a));
-    border-radius: var(--radius-button, 9999px);
+    background-color: var(--btn-bg, var(--color-accent, var(--primary-color, #E5A93B)));
+    color: var(--btn-text, var(--color-bg-primary, var(--background-start, #080c0a)));
+    border-radius: var(--btn-radius, var(--radius-button, 9999px));
     @apply px-6 py-3 font-bold hover:scale-105 active:scale-95 transition-all shadow-md;
   }
+}
+
+/* ─── PaaS Unified Button Engine (.nectar-themed-btn) ─── */
+.nectar-themed-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  background-color: var(--btn-bg, #E5A93B);
+  color: var(--btn-text, #080C0A);
+  border-radius: var(--btn-radius, 12px);
+  border: 2px solid transparent;
+  overflow: hidden;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.24s ease,
+              background-color 0.24s ease,
+              border-color 0.24s ease,
+              color 0.24s ease;
+}
+
+/* Shapes */
+[data-btn-shape='PILL'] .nectar-themed-btn { border-radius: 9999px; }
+[data-btn-shape='ROUNDED'] .nectar-themed-btn { border-radius: 12px; }
+[data-btn-shape='SOFT'] .nectar-themed-btn { border-radius: 6px; }
+[data-btn-shape='SHARP'] .nectar-themed-btn { border-radius: 2px; }
+[data-btn-shape='CHAMFERED'] .nectar-themed-btn {
+  border-radius: 0;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+/* Visual Styles */
+[data-btn-style='SOLID'] .nectar-themed-btn {
+  background: var(--btn-bg, #E5A93B);
+  color: var(--btn-text, #080C0A);
+  box-shadow: 0 10px 25px -8px var(--btn-glow, rgba(229, 169, 59, 0.4));
+}
+
+[data-btn-style='GRADIENT'] .nectar-themed-btn {
+  background: linear-gradient(135deg, var(--btn-bg, #E5A93B), var(--btn-bg-end, #22A6B7));
+  color: var(--btn-text, #080C0A);
+  box-shadow: 0 12px 28px -8px var(--btn-glow, rgba(229, 169, 59, 0.45));
+}
+
+[data-btn-style='OUTLINE'] .nectar-themed-btn {
+  background: rgb(var(--btn-bg-rgb, 229 169 59) / 0.08);
+  color: var(--btn-bg, #E5A93B);
+  border-color: var(--btn-bg, #E5A93B);
+  box-shadow: none;
+}
+[data-btn-style='OUTLINE'] .nectar-themed-btn:hover {
+  background: var(--btn-bg, #E5A93B);
+  color: var(--btn-text, #080C0A);
+}
+
+[data-btn-style='GLASS'] .nectar-themed-btn {
+  background: rgb(var(--btn-bg-rgb, 229 169 59) / 0.22);
+  color: var(--color-text-primary, #F4F6F0);
+  border-color: rgb(var(--btn-bg-rgb, 229 169 59) / 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px -6px var(--btn-glow, rgba(229, 169, 59, 0.35));
+}
+
+[data-btn-style='NEON_GLOW'] .nectar-themed-btn {
+  background: var(--btn-bg, #E5A93B);
+  color: var(--btn-text, #080C0A);
+  box-shadow: 0 0 18px var(--btn-glow, rgba(229, 169, 59, 0.65)),
+              0 0 40px rgb(var(--btn-bg-rgb, 229 169 59) / 0.35);
+}
+
+/* Micro-Animations */
+[data-btn-anim='MAGNETIC_LIFT'] .nectar-themed-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+}
+[data-btn-anim='MAGNETIC_LIFT'] .nectar-themed-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-btn-anim='SHIMMER'] .nectar-themed-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 25%, rgba(255, 255, 255, 0.38) 50%, transparent 75%);
+    transform: translateX(-130%);
+    animation: nectarBtnShimmer 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  [data-btn-anim='PULSE_GLOW'] .nectar-themed-btn {
+    animation: nectarBtnPulseGlow 2.4s ease-in-out infinite;
+  }
+  [data-btn-anim='BORDER_BEAM'] .nectar-themed-btn {
+    box-shadow: 0 0 0 2px rgb(var(--btn-bg-rgb, 229 169 59) / 0.45),
+                0 0 20px var(--btn-glow, rgba(229, 169, 59, 0.45));
+    animation: nectarBtnBorderBeam 2.6s linear infinite;
+  }
+}
+
+@keyframes nectarBtnShimmer {
+  0% { transform: translateX(-130%); }
+  45%, 100% { transform: translateX(130%); }
+}
+
+@keyframes nectarBtnPulseGlow {
+  0%, 100% { box-shadow: 0 0 12px var(--btn-glow, rgba(229, 169, 59, 0.45)); }
+  50% { box-shadow: 0 0 28px var(--btn-glow, rgba(229, 169, 59, 0.85)), 0 0 48px rgb(var(--btn-bg-rgb, 229 169 59) / 0.4); }
+}
+
+@keyframes nectarBtnBorderBeam {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.14); }
 }
 
 @layer utilities {

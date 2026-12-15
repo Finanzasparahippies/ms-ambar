@@ -246,11 +246,7 @@ const ContactPage = () => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    style={{
-                      backgroundColor: 'var(--sec-contact_section-button-bg, var(--button-bg, #E5A93B))',
-                      color: 'var(--sec-contact_section-button-text, var(--button-text, #080c0a))'
-                    }}
-                    className="w-full px-8 py-5 rounded-2xl text-xs font-black uppercase tracking-widest shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50"
+                    className="nectar-themed-btn w-full px-8 py-5 text-xs font-black uppercase tracking-widest disabled:opacity-50"
                   >
                     {submitting ? 'Procesando Booking...' : 'Enviar Propuesta Formal'}
                     <Send size={14} />
@@ -291,7 +287,7 @@ const ContactPage = () => {
 
                   <Link
                     href={`/bookings/sign/${successData.contract_id}`}
-                    className="w-full bg-amber-honey text-black px-8 py-5 rounded-2xl text-xs font-black uppercase tracking-widest shadow-lg shadow-amber-honey/20 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3"
+                    className="nectar-themed-btn w-full px-8 py-5 text-xs font-black uppercase tracking-widest"
                   >
                     Ir al Visor de Contrato <ArrowRight size={14} />
                   </Link>

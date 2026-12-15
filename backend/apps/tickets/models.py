@@ -408,6 +408,30 @@ BUTTON_VARIANT_CHOICES = [
     ('outline', 'Contorno'),
 ]
 
+BUTTON_SHAPE_CHOICES = [
+    ('PILL', 'Cápsula (9999px)'),
+    ('ROUNDED', 'Moderno (12px)'),
+    ('SOFT', 'Suave (6px)'),
+    ('SHARP', 'Ejecutivo Recto (2px)'),
+    ('CHAMFERED', 'Biselado Geométrico'),
+]
+
+BUTTON_STYLE_CHOICES = [
+    ('SOLID', 'Sólido Ejecutivo'),
+    ('GRADIENT', 'Degradado Dinámico'),
+    ('OUTLINE', 'Contorno Minimalista'),
+    ('GLASS', 'Cristal Translúcido'),
+    ('NEON_GLOW', 'Aura Luminosa'),
+]
+
+BUTTON_ANIMATION_CHOICES = [
+    ('NONE', 'Estático / Transición Suave'),
+    ('MAGNETIC_LIFT', 'Elevación + Escala 1.03'),
+    ('SHIMMER', 'Destello Diagonal Periódico'),
+    ('PULSE_GLOW', 'Pulso Respiratorio Luminoso'),
+    ('BORDER_BEAM', 'Haz de Luz en Contorno'),
+]
+
 
 def sanitize_event_media_path(instance, filename, prefix='event_flyers'):
     """
@@ -1222,6 +1246,12 @@ class SiteSettings(models.Model):
     border_radius_scale = models.CharField(max_length=20, choices=BORDER_RADIUS_SCALE_CHOICES, default='soft')
     surface_style = models.CharField(max_length=20, choices=SURFACE_STYLE_CHOICES, default='glass_subtle')
     button_variant = models.CharField(max_length=20, choices=BUTTON_VARIANT_CHOICES, default='solid')
+    button_bg = models.CharField(max_length=7, default='#E5A93B')
+    button_bg_end = models.CharField(max_length=7, default='#22A6B7')
+    button_text = models.CharField(max_length=7, default='#080C0A')
+    button_shape = models.CharField(max_length=20, choices=BUTTON_SHAPE_CHOICES, default='ROUNDED')
+    button_style = models.CharField(max_length=20, choices=BUTTON_STYLE_CHOICES, default='SOLID')
+    button_animation = models.CharField(max_length=20, choices=BUTTON_ANIMATION_CHOICES, default='MAGNETIC_LIFT')
     logo_url = models.CharField(max_length=500, blank=True, default='/logos/ms_ambar_logo_b.png')
     favicon_url = models.CharField(max_length=500, blank=True, default='/favicon.ico')
     updated_at = models.DateTimeField(auto_now=True)
@@ -1268,6 +1298,12 @@ class SiteSettings(models.Model):
             'border_radius_scale': getattr(self, 'border_radius_scale', 'soft') or 'soft',
             'surface_style': getattr(self, 'surface_style', 'glass_subtle') or 'glass_subtle',
             'button_variant': getattr(self, 'button_variant', 'solid') or 'solid',
+            'button_bg': getattr(self, 'button_bg', '') or resolved_accent_primary,
+            'button_bg_end': getattr(self, 'button_bg_end', '') or resolved_accent_secondary,
+            'button_text': getattr(self, 'button_text', '') or '#080C0A',
+            'button_shape': getattr(self, 'button_shape', 'ROUNDED') or 'ROUNDED',
+            'button_style': getattr(self, 'button_style', 'SOLID') or 'SOLID',
+            'button_animation': getattr(self, 'button_animation', 'MAGNETIC_LIFT') or 'MAGNETIC_LIFT',
             'logo_url': getattr(self, 'logo_url', '/logos/ms_ambar_logo_b.png') or '/logos/ms_ambar_logo_b.png',
             'favicon_url': getattr(self, 'favicon_url', '/favicon.ico') or '/favicon.ico',
             'updated_at': self.updated_at.isoformat() if getattr(self, 'updated_at', None) else None,

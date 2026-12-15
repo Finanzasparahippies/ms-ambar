@@ -481,7 +481,7 @@ const Home = () => {
           >
             <Link
               href="/comprar-boletos"
-              className="px-8 py-5 rounded-2xl text-[10px] font-black uppercase tracking-[0.25em] bg-gradient-to-r from-pink-500 via-rose-400 to-amber-400 text-[#06070b] shadow-xl shadow-pink-500/25 hover:scale-105 hover:shadow-pink-500/45 transition-all flex items-center gap-3 font-extrabold"
+              className="nectar-themed-btn px-8 py-5 text-[10px] font-black uppercase tracking-[0.25em] font-extrabold"
             >
               <Ticket size={18} /> Adquirir Accesos
             </Link>
@@ -635,10 +635,11 @@ const Home = () => {
                 <div className="pt-2 w-full lg:w-auto">
                   <Link
                     href="/comprar-boletos"
-                    className={`inline-flex items-center justify-center gap-3 w-[90%] mx-auto sm:mx-0 sm:w-fit px-12 py-4 rounded-xl text-[11px] font-black uppercase tracking-[0.25em] transition-all duration-300 ${nextEvent.event_type === 'meet_greet' && nextEvent.mg_available === 0
-                      ? 'bg-white/5 text-white/30 border border-white/10 cursor-not-allowed pointer-events-none'
-                      : 'bg-gradient-to-r from-pink-500 via-rose-400 to-amber-400 text-[#06070b] shadow-xl shadow-pink-500/25 hover:from-pink-400 hover:to-amber-300 hover:scale-[1.03] hover:shadow-pink-500/40'
-                      }`}
+                    className={
+                      nextEvent.event_type === 'meet_greet' && nextEvent.mg_available === 0
+                        ? 'inline-flex items-center justify-center gap-3 w-[90%] mx-auto sm:mx-0 sm:w-fit px-12 py-4 rounded-xl text-[11px] font-black uppercase tracking-[0.25em] bg-white/5 text-white/30 border border-white/10 cursor-not-allowed pointer-events-none'
+                        : 'nectar-themed-btn w-[90%] mx-auto sm:mx-0 sm:w-fit px-12 py-4 text-[11px] font-black uppercase tracking-[0.25em]'
+                    }
                   >
                     <Ticket size={14} />
                     {nextEvent.event_type === 'meet_greet' && nextEvent.mg_available === 0 ? 'Cupos Agotados' : 'Adquirir Accesos'}
@@ -744,12 +745,7 @@ const Home = () => {
                   <div className="pt-2 sm:pt-4 flex flex-wrap gap-4 sm:gap-6 items-center">
                     <Link
                       href={bioCtaUrl}
-                      className={`px-5 sm:px-6 py-3.5 sm:py-4 rounded-xl text-[9px] font-black uppercase tracking-[0.25em] transition-all duration-300 flex items-center gap-2 shadow-md hover:scale-[1.02] active:scale-[0.98] ${
-                        bioTheme.button_bg
-                          ? 'border border-white/20 hover:border-amber-honey/80 hover:brightness-110 hover:opacity-95'
-                          : 'bg-white/5 border border-white/10 hover:border-amber-honey/40 hover:bg-amber-honey/10 hover:text-amber-honey text-[#F4F6F0]'
-                      }`}
-                      style={{ backgroundColor: bioTheme.button_bg || undefined, color: bioTheme.button_text || undefined }}
+                      className="nectar-themed-btn px-5 sm:px-6 py-3.5 sm:py-4 text-[9px] font-black uppercase tracking-[0.25em]"
                     >
                       {bioCtaText} <ArrowRight size={12} />
                     </Link>

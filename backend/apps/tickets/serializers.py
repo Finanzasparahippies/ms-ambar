@@ -373,6 +373,9 @@ ALLOWED_FONT_BODIES = {'outfit', 'inter', 'dm-sans', 'plus-jakarta'}
 ALLOWED_RADIUS_SCALES = {'sharp', 'modern', 'soft', 'pill'}
 ALLOWED_SURFACE_STYLES = {'solid', 'glass_subtle', 'glass_deep'}
 ALLOWED_BUTTON_VARIANTS = {'solid', 'gradient', 'outline'}
+ALLOWED_BUTTON_SHAPES = {'PILL', 'ROUNDED', 'SOFT', 'SHARP', 'CHAMFERED'}
+ALLOWED_BUTTON_STYLES = {'SOLID', 'GRADIENT', 'OUTLINE', 'GLASS', 'NEON_GLOW'}
+ALLOWED_BUTTON_ANIMATIONS = {'NONE', 'MAGNETIC_LIFT', 'SHIMMER', 'PULSE_GLOW', 'BORDER_BEAM'}
 ALLOWED_CARD_STYLES = {'rounded-full', 'rounded-2xl', 'rounded-lg', 'rounded-none'}
 ALLOWED_BORDER_STYLES = {'solid', 'glass', 'dashed', 'dotted'}
 ALLOWED_THEME_MODES = {'global', 'section'}
@@ -417,6 +420,7 @@ class SiteThemeConfigSerializer(serializers.ModelSerializer):
             'accent_primary', 'accent_secondary',
             'font_heading', 'font_body',
             'border_radius_scale', 'surface_style', 'button_variant',
+            'button_bg', 'button_bg_end', 'button_text', 'button_shape', 'button_style', 'button_animation',
             'logo_url', 'favicon_url',
             'theme_mode', 'background_end', 'accent_color',
             'button_hover_bg', 'button_hover_text', 'button_focus_ring',
@@ -438,6 +442,9 @@ class SiteThemeConfigSerializer(serializers.ModelSerializer):
     def validate_accent_color(self, v): return validate_strict_hex_color(v, 'accent_color')
     def validate_button_hover_bg(self, v): return validate_strict_hex_color(v, 'button_hover_bg')
     def validate_button_hover_text(self, v): return validate_strict_hex_color(v, 'button_hover_text')
+    def validate_button_bg(self, v): return validate_strict_hex_color(v, 'button_bg')
+    def validate_button_bg_end(self, v): return validate_strict_hex_color(v, 'button_bg_end')
+    def validate_button_text(self, v): return validate_strict_hex_color(v, 'button_text')
     def validate_button_focus_ring(self, v): return validate_strict_hex_color(v, 'button_focus_ring')
     def validate_card_hover_bg(self, v): return validate_strict_hex_color(v, 'card_hover_bg')
     def validate_card_hover_border(self, v): return validate_strict_hex_color(v, 'card_hover_border')
@@ -475,6 +482,35 @@ class SiteThemeConfigSerializer(serializers.ModelSerializer):
         if v not in ALLOWED_BUTTON_VARIANTS:
             raise serializers.ValidationError("Variante de botón no permitida.")
         return v
+
+    def validate_button_shape(self, v):
+        if v not in ALLOWED_BUTTON_SHAPES:
+            raise serializers.ValidationError("Forma de botón no permitida.")
+        return v
+
+    def validate_button_style(self, v):
+        if v not in ALLOWED_BUTTON_STYLES:
+            raise serializers.ValidationError("Estilo visual de botón no permitido.")
+        return v
+
+    def validate_button_animation(self, v):
+        if v not in ALLOWED_BUTTON_ANIMATIONS:
+            raise serializers.ValidationError("Animación de botón no permitida.")
+        return v
+
+    def validate_section_themes(self, value):
+        if value is None:
+            return {}
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("section_themes debe ser un diccionario.")
+        hex_keys = {'bg_color', 'heading_color', 'text_color', 'button_bg', 'button_text', 'button_color', 'accent_color'}
+        for sec_key, sec_val in value.items():
+            if not isinstance(sec_val, dict):
+                continue
+            for hk in hex_keys:
+                if hk in sec_val and sec_val[hk]:
+                    sec_val[hk] = validate_strict_hex_color(sec_val[hk], f'section_themes.{sec_key}.{hk}')
+        return value
 
     def validate_border_style_preset(self, v):
         if v and v not in ALLOWED_BORDER_STYLES:
