@@ -75,14 +75,14 @@ const ContactPage = () => {
             </p>
 
             <div className="space-y-6">
-              <div 
+              <div
                 style={{
                   backgroundColor: 'var(--sec-contact_section-card-bg, var(--card-bg, rgba(255,255,255,0.05)))',
                   borderColor: 'var(--sec-contact_section-border, var(--border-color, rgba(255,255,255,0.1)))'
                 }}
                 className="flex items-center gap-6 group border p-6 rounded-3xl w-fit pr-12 transition-all backdrop-blur-md"
               >
-                <div 
+                <div
                   style={{
                     backgroundColor: 'var(--sec-contact_section-button-bg, var(--button-bg, #E5A93B))',
                     color: 'var(--sec-contact_section-button-text, var(--button-text, #080c0a))'
@@ -93,7 +93,7 @@ const ContactPage = () => {
                 </div>
                 <div>
                   <p style={{ color: 'var(--sec-contact_section-text, var(--text-color, #F4F6F0))' }} className="text-[9px] font-black uppercase tracking-widest opacity-50 mb-1">Email Oficial</p>
-                  <p style={{ color: 'var(--sec-contact_section-text, var(--text-color, #F4F6F0))' }} className="text-sm font-bold">promociones@msambar.com</p>
+                  <p style={{ color: 'var(--sec-contact_section-text, var(--text-color, #F4F6F0))' }} className="text-sm font-bold">ambarteescribe@gmail.com</p>
                 </div>
               </div>
               <PressKitCard />
