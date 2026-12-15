@@ -1518,8 +1518,9 @@ class EmailCampaignViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], throttle_classes=[CampaignDispatchThrottle])
     def send_campaign(self, request, pk=None):
         campaign = self.get_object()
-        if campaign.is_sent:
-            return Response({"error": "Esta campaña ya ha sido enviada anteriormente."}, status=status.HTTP_400_BAD_REQUEST)
+        allow_resend = bool(request.data.get('resend', False))
+        if campaign.is_sent and not allow_resend:
+            return Response({"error": "Esta campaña ya ha sido enviada anteriormente. Usa 'Reenviar' o duplícala para reutilizarla."}, status=status.HTTP_400_BAD_REQUEST)
 
         if campaign.marketing_list:
             sub_count = campaign.marketing_list.subscribers.filter(is_active=True).count()
@@ -1529,9 +1530,42 @@ class EmailCampaignViewSet(viewsets.ModelViewSet):
             return Response({"error": "No hay suscriptores activos en la audiencia seleccionada."}, status=status.HTTP_400_BAD_REQUEST)
 
         base_url = self._resolve_base_url(request)
-        logger.info(f"Dispatching campaign {campaign.id} to {sub_count} subscribers with base_url: {base_url}")
+        logger.info(f"Dispatching campaign {campaign.id} (resend={allow_resend}) to {sub_count} subscribers with base_url: {base_url}")
         threading.Thread(target=send_campaign_emails, args=(campaign, base_url), daemon=True).start()
         return Response({"message": f"La campaña comenzó a enviarse en segundo plano a {sub_count} suscriptores."}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='duplicate')
+    def duplicate(self, request, pk=None):
+        """Clona una campaña existente (enviada o borrador) como un nuevo borrador editable."""
+        original = self.get_object()
+        cloned = EmailCampaign.objects.create(
+            marketing_list=original.marketing_list,
+            subject=f"{original.subject} (Copia)"[:255],
+            poem_text=original.poem_text,
+            template_type=original.template_type,
+            image=original.image,
+            bg_image=original.bg_image,
+            bg_opacity=original.bg_opacity,
+            bg_saturation=original.bg_saturation,
+            bg_position=original.bg_position,
+            cta_text=original.cta_text,
+            cta_link=original.cta_link,
+            image_style=dict(original.image_style or {}),
+            ctas=list(original.ctas or []),
+            custom_styles=dict(original.custom_styles or {}),
+            font_family=original.font_family,
+            title_font_family=original.title_font_family,
+            footer_font_family=original.footer_font_family,
+            email_title=original.email_title,
+            snippet=original.snippet,
+            footer_text=original.footer_text,
+            email_background_color=original.email_background_color,
+            card_background_color=original.card_background_color,
+            is_sent=False,
+            sent_at=None,
+        )
+        serializer = self.get_serializer(cloned)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'], url_path='test_send', throttle_classes=[CampaignDispatchThrottle])
     def test_send(self, request, pk=None):

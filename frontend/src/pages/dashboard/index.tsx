@@ -26,6 +26,7 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
+  Copy,
   Cpu,
   Database,
   DollarSign,
@@ -2173,14 +2174,17 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleCampaignSend = async (id: number) => {
-    const isConfirmed = await showConfirm('¿Estás seguro de que deseas enviar esta campaña de poemas a todos los suscriptores activos? Esta acción es irreversible.', "Enviar Campaña");
+  const handleCampaignSend = async (id: number, isResend = false) => {
+    const confirmMsg = isResend
+      ? 'Esta campaña ya fue enviada anteriormente. ¿Deseas volver a enviarla a todos los suscriptores activos?'
+      : '¿Estás seguro de que deseas enviar esta campaña de poemas a todos los suscriptores activos? Esta acción es irreversible.';
+    const isConfirmed = await showConfirm(confirmMsg, isResend ? 'Reenviar Campaña' : 'Enviar Campaña');
     if (!isConfirmed) return;
     setSendingCampaignId(id);
     const token = localStorage.getItem('token');
     const headers = { Authorization: `Bearer ${token}` };
     try {
-      await axios.post(`${API_URL}/blog/campaigns/${id}/send_campaign/`, {}, { headers });
+      await axios.post(`${API_URL}/blog/campaigns/${id}/send_campaign/`, { resend: isResend }, { headers });
       showToast.success('¡Envío de campaña iniciado con éxito!');
       fetchTabData('campaigns');
     } catch (err: any) {
@@ -2188,6 +2192,22 @@ export default function AdminDashboard() {
       showAlert(err.response?.data?.error || 'Error al enviar la campaña.', "Error de Envío", "error");
     } finally {
       setSendingCampaignId(null);
+    }
+  };
+
+  const handleCampaignDuplicate = async (id: number) => {
+    const token = localStorage.getItem('token');
+    const headers = { Authorization: `Bearer ${token}` };
+    try {
+      const res = await axios.post(`${API_URL}/blog/campaigns/${id}/duplicate/`, {}, { headers });
+      if (res.data) {
+        setCampaigns(prev => [res.data, ...prev]);
+        showToast.success('Campaña duplicada como borrador listo para editar y enviar.');
+        openCampaignEditModal(res.data);
+      }
+    } catch (err: any) {
+      console.error('Error duplicando campaña:', err);
+      showAlert(err.response?.data?.error || 'No se pudo duplicar la campaña.', 'Error al Duplicar', 'error');
     }
   };
 
@@ -6481,10 +6501,10 @@ export default function AdminDashboard() {
                               </p>
                             </div>
 
-                            <div className="flex gap-2 pt-4 border-t border-white/10">
+                            <div className="flex flex-wrap gap-2 pt-4 border-t border-white/10">
                               <button
                                 onClick={() => setPreviewCampaign(c)}
-                                className="flex-1 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1 text-[#F4F6F0]/70"
+                                className="flex-1 py-2 px-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1 text-[#F4F6F0]/70"
                               >
                                 <Eye size={12} /> Previsualizar
                               </button>
@@ -6498,24 +6518,33 @@ export default function AdminDashboard() {
                                 <Send size={11} /> {testingCampaignId === c.id ? '...' : 'Prueba'}
                               </button>
 
-                              {!c.is_sent && (
-                                <>
-                                  <button
-                                    onClick={() => openCampaignEditModal(c)}
-                                    className="w-10 h-10 bg-white/5 hover:bg-amber-honey/10 border border-white/10 hover:border-amber-honey/30 rounded-xl flex items-center justify-center text-[#F4F6F0]/60 hover:text-amber-honey transition-all"
-                                    title="Editar"
-                                  >
-                                    <Edit2 size={12} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleCampaignSend(c.id)}
-                                    disabled={sendingCampaignId === c.id}
-                                    className="flex-1 py-2 bg-amber-honey hover:bg-amber-gold text-black rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1 font-bold shadow-lg shadow-amber-honey/15"
-                                  >
-                                    {sendingCampaignId === c.id ? 'Enviando...' : '🚀 Enviar'}
-                                  </button>
-                                </>
-                              )}
+                              <button
+                                onClick={() => openCampaignEditModal(c)}
+                                className="w-10 h-10 bg-white/5 hover:bg-amber-honey/10 border border-white/10 hover:border-amber-honey/30 rounded-xl flex items-center justify-center text-[#F4F6F0]/60 hover:text-amber-honey transition-all"
+                                title="Editar campaña"
+                              >
+                                <Edit2 size={12} />
+                              </button>
+
+                              <button
+                                onClick={() => handleCampaignDuplicate(c.id)}
+                                className="w-10 h-10 bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/30 rounded-xl flex items-center justify-center text-[#F4F6F0]/70 hover:text-emerald-300 transition-all"
+                                title="Duplicar / Reutilizar como nuevo borrador"
+                              >
+                                <Copy size={12} />
+                              </button>
+
+                              <button
+                                onClick={() => handleCampaignSend(c.id, Boolean(c.is_sent))}
+                                disabled={sendingCampaignId === c.id}
+                                className={`flex-1 py-2 px-3 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1 shadow-lg ${
+                                  c.is_sent
+                                    ? 'bg-white/10 hover:bg-amber-honey hover:text-black text-amber-honey border border-amber-honey/30'
+                                    : 'bg-amber-honey hover:bg-amber-gold text-black shadow-amber-honey/15'
+                                }`}
+                              >
+                                {sendingCampaignId === c.id ? 'Enviando...' : c.is_sent ? '↻ Reenviar' : '🚀 Enviar'}
+                              </button>
                               <button
                                 onClick={() => handleCampaignDelete(c.id, c.subject)}
                                 className="w-10 h-10 bg-white/5 hover:bg-red-500/10 border border-white/10 hover:border-red-500/30 rounded-xl flex items-center justify-center text-[#F4F6F0]/40 hover:text-red-400 transition-all"
