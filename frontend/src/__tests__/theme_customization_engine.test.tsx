@@ -191,5 +191,24 @@ describe('Theme Customization Engine, Zero-Flicker & Scope Prefixing Tests', () 
     expect(screen.getByText('Velocidad de Movimiento:')).toBeInTheDocument();
     expect(screen.getByText('Forma / Geometría de Partículas:')).toBeInTheDocument();
   });
+
+  test('EventThemeContext debe inyectar tokens semánticos PaaS en documentElement', async () => {
+    await act(async () => {
+      render(
+        <EventThemeContextProvider>
+          <DummySectionConsumer sectionKey="hero" />
+        </EventThemeContextProvider>
+      );
+    });
+
+    const rootStyle = document.documentElement.style;
+    expect(rootStyle.getPropertyValue('--color-bg-primary')).toBe('#080C0A');
+    expect(rootStyle.getPropertyValue('--color-bg-surface')).toBe('#0C0F0D');
+    expect(rootStyle.getPropertyValue('--color-text-primary')).toBe('#F4F6F0');
+    expect(rootStyle.getPropertyValue('--color-accent')).toBe('#E5A93B');
+    expect(rootStyle.getPropertyValue('--radius-card')).toBeTruthy();
+    expect(rootStyle.getPropertyValue('--radius-button')).toBeTruthy();
+    expect(rootStyle.getPropertyValue('--surface-blur')).toBeTruthy();
+  });
 });
 

@@ -7,6 +7,21 @@ html {
 }
 
 :root {
+  /* PaaS Semantic Design Tokens */
+  --color-bg-primary: #080C0A;
+  --color-bg-surface: #0C0F0D;
+  --color-text-primary: #F4F6F0;
+  --color-text-muted: #9CA3AF;
+  --color-accent: #E5A93B;
+  --color-accent-hover: #FFC048;
+  --color-accent-secondary: #22A6B7;
+  --font-heading: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Outfit', 'Inter', sans-serif;
+  --radius-card: 20px;
+  --radius-button: 16px;
+  --surface-blur: 12px;
+  --surface-opacity: 0.82;
+
   /* Canonical RGB Channels (Space-separated for Tailwind CSS v3 / CSS Color Level 4) */
   --color-primary-rgb: 229 169 59;       /* #E5A93B - Ámbar Principal */
   --color-secondary-rgb: 34 166 179;     /* #22A6B7 - Turquesa / Cielo */
@@ -58,15 +73,15 @@ html {
 }
 
 body {
-  color: rgb(var(--color-text-rgb));
-  background: linear-gradient(135deg, var(--background-start), var(--background-end));
+  color: var(--color-text-primary, rgb(var(--color-text-rgb)));
+  background: linear-gradient(135deg, var(--color-bg-primary, var(--background-start)), var(--background-end, var(--color-bg-primary)));
   min-height: 100vh;
-  font-family: 'Outfit', 'Inter', sans-serif;
-  transition: background 0.5s ease, color 0.5s ease;
+  font-family: var(--font-body, 'Outfit', 'Inter', sans-serif);
+  transition: background 0.4s ease, color 0.4s ease;
 }
 
 h1, h2, h3, h4, h5, h6, .font-serif {
-  font-family: var(--theme-heading-font), 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--font-heading, var(--theme-heading-font)), 'Cormorant Garamond', Georgia, serif;
   color: var(--heading-color, inherit);
 }
 
@@ -197,24 +212,27 @@ textarea::placeholder {
 
 @layer components {
   .amber-glass {
-    @apply backdrop-blur-xl shadow-xl dark:shadow-2xl dark:shadow-black transition-all duration-300;
-    background-color: var(--card-bg, #0c0f0d) !important;
+    @apply shadow-xl dark:shadow-2xl dark:shadow-black transition-all duration-300;
+    background-color: var(--color-bg-surface, var(--card-bg, #0c0f0d)) !important;
+    backdrop-filter: blur(var(--surface-blur, 12px));
+    -webkit-backdrop-filter: blur(var(--surface-blur, 12px));
     border: 1px solid rgb(var(--color-primary-rgb) / 0.25) !important;
-    border-radius: var(--theme-card-radius, 2rem);
+    border-radius: var(--radius-card, var(--theme-card-radius, 20px));
   }
   
   [data-theme='dark'] .amber-glass,
   .dark .amber-glass,
   div[data-theme='dark'] .amber-glass {
-    background-color: var(--card-bg, #0c0f0d) !important;
+    background-color: var(--color-bg-surface, var(--card-bg, #0c0f0d)) !important;
     border-color: rgb(var(--color-primary-rgb) / 0.25) !important;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8) !important;
   }
 
   .btn-amber {
-    background-color: var(--primary-color, #E5A93B);
-    color: var(--background-start, #080c0a);
-    @apply px-6 py-3 rounded-full font-bold hover:scale-105 active:scale-95 transition-all shadow-md;
+    background-color: var(--color-accent, var(--primary-color, #E5A93B));
+    color: var(--color-bg-primary, var(--background-start, #080c0a));
+    border-radius: var(--radius-button, 9999px);
+    @apply px-6 py-3 font-bold hover:scale-105 active:scale-95 transition-all shadow-md;
   }
 }
 

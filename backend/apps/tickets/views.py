@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from .models import Event, Theater, Ticket, Seat, SiteSettings, Coupon
 from .serializers import (
     EventSerializer, TheaterSerializer, TicketSerializer, SeatSerializer,
-    SiteSettingsSerializer, CouponSerializer, AdminTicketSerializer
+    SiteSettingsSerializer, SiteThemeConfigSerializer, CouponSerializer, AdminTicketSerializer
 )
 import logging
 
@@ -1365,11 +1365,6 @@ class ActiveThemeView(APIView):
             event = Event.objects.filter(id=event_id, is_active=True).first()
         elif slug:
             event = Event.objects.filter(slug=slug, is_active=True).first()
-        else:
-            now = timezone.now()
-            event = Event.objects.filter(is_active=True, date__gte=now).order_by('date').first()
-            if not event:
-                event = Event.objects.filter(is_active=True).order_by('-date').first()
 
         if event:
             theme_data = event.get_theme_config()
@@ -1385,6 +1380,111 @@ class ActiveThemeView(APIView):
                 logger.error(f"Error al guardar caché 'ms_ambar_active_theme_global': {exc}", exc_info=True)
 
         return Response(theme_data)
+
+
+class CurrentThemeView(APIView):
+    """
+    Endpoint autoritativo de Tema PaaS:
+    GET   /api/theme/current/ — Público, cacheado en Redis con Cache-Control.
+    PATCH /api/theme/current/ — Solo administradores (IsAdminUser), validación estricta HEX/Enum/URL e invalidación automática de caché.
+    """
+    CACHE_KEY = 'ms_ambar_theme_current_v1'
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [permissions.AllowAny()]
+        return [permissions.IsAdminUser()]
+
+    def get(self, request):
+        from django.core.cache import cache
+        cached = cache.get(self.CACHE_KEY)
+        if cached:
+            res = Response(cached)
+            res['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=300'
+            return res
+
+        theme_data = SiteSettings.get().get_theme_config()
+        try:
+            cache.set(self.CACHE_KEY, theme_data, timeout=86400)
+        except Exception as exc:
+            logger.error(f"Error al guardar caché '{self.CACHE_KEY}': {exc}", exc_info=True)
+
+        res = Response(theme_data)
+        res['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=300'
+        return res
+
+    def patch(self, request):
+        from django.core.cache import cache
+        settings_obj = SiteSettings.get()
+        serializer = SiteThemeConfigSerializer(
+            settings_obj, data=request.data, partial=True, context={'request': request}
+        )
+        if serializer.is_valid():
+            serializer.save()
+            try:
+                cache.delete(self.CACHE_KEY)
+                cache.delete('ms_ambar_active_theme_global')
+            except Exception as exc:
+                logger.error(f"Error al invalidar caché de tema: {exc}", exc_info=True)
+            return Response(settings_obj.get_theme_config(), status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ResetThemeView(APIView):
+    """
+    POST /api/theme/reset/ — Restaura los tokens visuales de SiteSettings al preset por defecto (Ámbar Imperial).
+    Protegido con IsAdminUser.
+    """
+    permission_classes = [permissions.IsAdminUser]
+
+    def post(self, request):
+        from django.core.cache import cache
+        settings_obj = SiteSettings.get()
+        settings_obj.preset_name = 'ambar-imperial'
+        settings_obj.bg_primary = '#080C0A'
+        settings_obj.bg_surface = '#0C0F0D'
+        settings_obj.text_primary = '#F4F6F0'
+        settings_obj.text_muted = '#9CA3AF'
+        settings_obj.accent_primary = '#E5A93B'
+        settings_obj.accent_secondary = '#22A6B7'
+        settings_obj.font_heading = 'cormorant'
+        settings_obj.font_body = 'outfit'
+        settings_obj.border_radius_scale = 'soft'
+        settings_obj.surface_style = 'glass_subtle'
+        settings_obj.button_variant = 'solid'
+        settings_obj.logo_url = '/logos/ms_ambar_logo_b.png'
+        settings_obj.favicon_url = '/favicon.ico'
+        # Sync legacy fields
+        settings_obj.theme_mode = 'global'
+        settings_obj.primary_color = '#E5A93B'
+        settings_obj.secondary_color = '#22A6B7'
+        settings_obj.background_start = '#080C0A'
+        settings_obj.background_end = '#040605'
+        settings_obj.accent_color = '#9F2B00'
+        settings_obj.card_background = '#0C0F0D'
+        settings_obj.text_color = '#F4F6F0'
+        settings_obj.button_hover_bg = '#FFC048'
+        settings_obj.button_hover_text = '#080C0A'
+        settings_obj.button_focus_ring = '#E5A93B'
+        settings_obj.card_hover_bg = '#121714'
+        settings_obj.card_hover_border = '#E5A93B'
+        settings_obj.card_focus_ring = '#22A6B7'
+        settings_obj.element_hover_color = '#FFC048'
+        settings_obj.element_focus_ring = '#E5A93B'
+        settings_obj.font_preset = 'cormorant'
+        settings_obj.card_style = 'rounded-2xl'
+        settings_obj.background_pattern = 'stars'
+        settings_obj.custom_css = ''
+        settings_obj.section_themes = {}
+        settings_obj.save()
+
+        try:
+            cache.delete(CurrentThemeView.CACHE_KEY)
+            cache.delete('ms_ambar_active_theme_global')
+        except Exception as exc:
+            logger.error(f"Error al invalidar caché tras reset de tema: {exc}", exc_info=True)
+
+        return Response(settings_obj.get_theme_config(), status=status.HTTP_200_OK)
 
 
 class TicketManagementViewSet(viewsets.ModelViewSet):

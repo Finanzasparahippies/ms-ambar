@@ -49,7 +49,26 @@ export interface SectionThemeSpec {
   bio_cta_url?: string;
 }
 
+export type BorderRadiusScale = 'sharp' | 'modern' | 'soft' | 'pill';
+export type SurfaceStyle = 'solid' | 'glass_subtle' | 'glass_deep';
+export type ButtonVariant = 'solid' | 'gradient' | 'outline';
+
 export interface ThemeConfig {
+  presetName?: string;
+  bgPrimary?: string;
+  bgSurface?: string;
+  textPrimary?: string;
+  textMuted?: string;
+  accentPrimary?: string;
+  accentSecondary?: string;
+  fontHeading?: string;
+  fontBody?: string;
+  borderRadiusScale?: BorderRadiusScale;
+  surfaceStyle?: SurfaceStyle;
+  buttonVariant?: ButtonVariant;
+  logoUrl?: string;
+  faviconUrl?: string;
+  updatedAt?: string | null;
   themeMode?: 'global' | 'section';
   primaryColor: string;
   secondaryColor: string;
@@ -99,7 +118,20 @@ export interface ThemeConfig {
   eventTitle?: string | null;
 }
 
-const LOCAL_STORAGE_THEME_KEY = 'ms_ambar_theme_override_v2';
+const LOCAL_STORAGE_PUBLISHED_KEY = 'ms_ambar_published_theme_v3';
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+
+export function isValidHexColor(val?: string): boolean {
+  return !!val && typeof val === 'string' && HEX_COLOR_RE.test(val.trim());
+}
+
+export function isSafeAssetUrl(val?: string): boolean {
+  if (!val || typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  if (trimmed.startsWith('https://')) return true;
+  return false;
+}
 
 /**
  * Sanitizador Anti-XSS para cadenas de propiedades CSS (Degradados, Sombras y Reglas custom).
@@ -119,14 +151,29 @@ export function sanitizeCssProperty(value?: string, fallback = ''): string {
 }
 
 const DEFAULT_THEME: ThemeConfig = {
+  presetName: 'ambar-imperial',
+  bgPrimary: '#080C0A',
+  bgSurface: '#0C0F0D',
+  textPrimary: '#F4F6F0',
+  textMuted: '#9CA3AF',
+  accentPrimary: '#E5A93B',
+  accentSecondary: '#22A6B7',
+  fontHeading: 'cormorant',
+  fontBody: 'outfit',
+  borderRadiusScale: 'soft',
+  surfaceStyle: 'glass_subtle',
+  buttonVariant: 'solid',
+  logoUrl: '/logos/ms_ambar_logo_b.png',
+  faviconUrl: '/favicon.ico',
+  updatedAt: null,
   themeMode: 'global',
   primaryColor: '#E5A93B',
   secondaryColor: '#22A6B7',
-  backgroundStart: '#080c0a',
+  backgroundStart: '#080C0A',
   backgroundEnd: '#040605',
   backgroundGradient: '',
   accentColor: '#9F2B00',
-  cardBackground: '#0c0f0d',
+  cardBackground: '#0C0F0D',
   cardBoxShadow: '',
   borderWidth: '1px',
   borderOpacity: 0.25,
@@ -135,9 +182,9 @@ const DEFAULT_THEME: ThemeConfig = {
   headingColor: '#E5A93B',
   subtitleColor: '#F4F6F0',
   buttonBg: '#E5A93B',
-  buttonText: '#080c0a',
+  buttonText: '#080C0A',
   buttonHoverBg: '#FFC048',
-  buttonHoverText: '#080c0a',
+  buttonHoverText: '#080C0A',
   buttonFocusRing: '#E5A93B',
   cardHoverBg: '#121714',
   cardHoverBorder: '#E5A93B',
@@ -150,7 +197,7 @@ const DEFAULT_THEME: ThemeConfig = {
   particleSpeed: 1.0,
   particleColor: '',
   particleShadow: '',
-  cardStyle: 'rounded-full',
+  cardStyle: 'rounded-2xl',
   backgroundPattern: 'stars',
   fontPreset: 'cormorant',
   animationPreset: 'none',
@@ -170,8 +217,11 @@ const DEFAULT_THEME: ThemeConfig = {
 
 interface EventThemeContextType {
   theme: ThemeConfig;
+  serverTheme: ThemeConfig;
   loading: boolean;
   setThemeOverride: (override: Partial<ThemeConfig>) => void;
+  commitPublishedTheme: (saved: Partial<ThemeConfig>) => void;
+  discardDraftChanges: () => void;
   fetchThemeForEvent: (eventId?: number | string) => Promise<void>;
   getSectionTheme: (sectionKey: string) => SectionThemeSpec;
   resetThemeToDefaults: () => void;
@@ -180,8 +230,11 @@ interface EventThemeContextType {
 
 const EventThemeContext = createContext<EventThemeContextType>({
   theme: DEFAULT_THEME,
+  serverTheme: DEFAULT_THEME,
   loading: true,
   setThemeOverride: () => {},
+  commitPublishedTheme: () => {},
+  discardDraftChanges: () => {},
   fetchThemeForEvent: async () => {},
   getSectionTheme: () => ({}),
   resetThemeToDefaults: () => {},
@@ -208,19 +261,109 @@ export function hexToRgbChannels(hex?: string, fallback = '229 169 59'): string 
 
 export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setTheme] = useState<ThemeConfig>(DEFAULT_THEME);
+  const [serverTheme, setServerTheme] = useState<ThemeConfig>(DEFAULT_THEME);
   const [loading, setLoading] = useState<boolean>(true);
+
+  const mapServerResponseToThemeConfig = (d: any): ThemeConfig => {
+    const accentPrimary = d.accent_primary || d.primary_color || DEFAULT_THEME.primaryColor;
+    const accentSecondary = d.accent_secondary || d.secondary_color || DEFAULT_THEME.secondaryColor;
+    const bgPrimary = d.bg_primary || d.background_start || DEFAULT_THEME.backgroundStart;
+    const bgSurface = d.bg_surface || d.card_background || DEFAULT_THEME.cardBackground;
+    const textPrimary = d.text_primary || d.text_color || DEFAULT_THEME.textColor;
+    const textMuted = d.text_muted || DEFAULT_THEME.textMuted || '#9CA3AF';
+    const fontHeading = d.font_heading || d.font_preset || DEFAULT_THEME.fontPreset;
+    const fontBody = d.font_body || DEFAULT_THEME.fontBody || 'outfit';
+    const borderRadiusScale = d.border_radius_scale || DEFAULT_THEME.borderRadiusScale || 'soft';
+    const surfaceStyle = d.surface_style || DEFAULT_THEME.surfaceStyle || 'glass_subtle';
+    const buttonVariant = d.button_variant || DEFAULT_THEME.buttonVariant || 'solid';
+
+    return {
+      presetName: d.preset_name || DEFAULT_THEME.presetName,
+      bgPrimary,
+      bgSurface,
+      textPrimary,
+      textMuted,
+      accentPrimary,
+      accentSecondary,
+      fontHeading,
+      fontBody,
+      borderRadiusScale,
+      surfaceStyle,
+      buttonVariant,
+      logoUrl: isSafeAssetUrl(d.logo_url) ? d.logo_url : DEFAULT_THEME.logoUrl,
+      faviconUrl: isSafeAssetUrl(d.favicon_url) ? d.favicon_url : DEFAULT_THEME.faviconUrl,
+      updatedAt: d.updated_at || null,
+      themeMode: d.theme_mode || 'global',
+      primaryColor: accentPrimary,
+      secondaryColor: accentSecondary,
+      backgroundStart: bgPrimary,
+      backgroundEnd: d.background_end || bgPrimary || DEFAULT_THEME.backgroundEnd,
+      backgroundGradient: d.background_gradient || DEFAULT_THEME.backgroundGradient,
+      accentColor: d.accent_color || DEFAULT_THEME.accentColor,
+      cardBackground: bgSurface,
+      cardBoxShadow: d.card_box_shadow || DEFAULT_THEME.cardBoxShadow,
+      borderWidth: d.border_width || DEFAULT_THEME.borderWidth,
+      borderOpacity: d.border_opacity ?? DEFAULT_THEME.borderOpacity,
+      borderStylePreset: d.border_style_preset || DEFAULT_THEME.borderStylePreset,
+      textColor: textPrimary,
+      headingColor: d.heading_color || accentPrimary,
+      subtitleColor: d.subtitle_color || textPrimary,
+      buttonBg: d.button_bg || accentPrimary,
+      buttonText: d.button_text || bgPrimary,
+      buttonHoverBg: d.button_hover_bg || DEFAULT_THEME.buttonHoverBg,
+      buttonHoverText: d.button_hover_text || DEFAULT_THEME.buttonHoverText,
+      buttonFocusRing: d.button_focus_ring || accentPrimary,
+      cardHoverBg: d.card_hover_bg || DEFAULT_THEME.cardHoverBg,
+      cardHoverBorder: d.card_hover_border || accentPrimary,
+      cardFocusRing: d.card_focus_ring || accentSecondary,
+      elementHoverColor: d.element_hover_color || DEFAULT_THEME.elementHoverColor,
+      elementFocusRing: d.element_focus_ring || accentPrimary,
+      borderColor: d.border_color || DEFAULT_THEME.borderColor,
+      particleShape: d.particle_shape || DEFAULT_THEME.particleShape,
+      particleDensity: d.particle_density ?? DEFAULT_THEME.particleDensity,
+      particleSpeed: d.particle_speed ?? DEFAULT_THEME.particleSpeed,
+      particleColor: d.particle_color || DEFAULT_THEME.particleColor,
+      particleShadow: d.particle_shadow || DEFAULT_THEME.particleShadow,
+      cardStyle: d.card_style || DEFAULT_THEME.cardStyle,
+      backgroundPattern: d.background_pattern || DEFAULT_THEME.backgroundPattern,
+      fontPreset: fontHeading,
+      animationPreset: d.animation_preset || DEFAULT_THEME.animationPreset,
+      imageFilter: d.image_filter || DEFAULT_THEME.imageFilter,
+      customCss: '',
+      sectionThemes: d.section_themes || {},
+      eventId: d.event_id || null,
+      eventTitle: d.event_title || null,
+    };
+  };
 
   const applyThemeToDOM = (cfg: ThemeConfig) => {
     if (typeof window === 'undefined') return;
 
     const root = document.documentElement;
-    const primaryRgb = hexToRgbChannels(cfg.primaryColor, '229 169 59');
-    const secondaryRgb = hexToRgbChannels(cfg.secondaryColor, '34 166 179');
+    const accentHex = isValidHexColor(cfg.accentPrimary) ? cfg.accentPrimary! : (isValidHexColor(cfg.primaryColor) ? cfg.primaryColor : '#E5A93B');
+    const secondaryHex = isValidHexColor(cfg.accentSecondary) ? cfg.accentSecondary! : (isValidHexColor(cfg.secondaryColor) ? cfg.secondaryColor : '#22A6B7');
+    const bgPrimaryHex = isValidHexColor(cfg.bgPrimary) ? cfg.bgPrimary! : (isValidHexColor(cfg.backgroundStart) ? cfg.backgroundStart : '#080C0A');
+    const bgSurfaceHex = isValidHexColor(cfg.bgSurface) ? cfg.bgSurface! : (isValidHexColor(cfg.cardBackground) ? cfg.cardBackground : '#0C0F0D');
+    const textPrimaryHex = isValidHexColor(cfg.textPrimary) ? cfg.textPrimary! : (isValidHexColor(cfg.textColor) ? cfg.textColor : '#F4F6F0');
+    const textMutedHex = isValidHexColor(cfg.textMuted) ? cfg.textMuted! : '#9CA3AF';
+    const accentHoverHex = isValidHexColor(cfg.buttonHoverBg) ? cfg.buttonHoverBg! : '#FFC048';
+
+    const primaryRgb = hexToRgbChannels(accentHex, '229 169 59');
+    const secondaryRgb = hexToRgbChannels(secondaryHex, '34 166 179');
     const accentRgb = hexToRgbChannels(cfg.accentColor, '159 43 0');
-    const bgStartRgb = hexToRgbChannels(cfg.backgroundStart, '8 12 10');
-    const bgEndRgb = hexToRgbChannels(cfg.backgroundEnd, '4 6 5');
-    const cardRgb = hexToRgbChannels(cfg.cardBackground, '12 15 13');
-    const textRgb = hexToRgbChannels(cfg.textColor, '244 246 240');
+    const bgStartRgb = hexToRgbChannels(bgPrimaryHex, '8 12 10');
+    const bgEndRgb = hexToRgbChannels(cfg.backgroundEnd || bgPrimaryHex, '4 6 5');
+    const cardRgb = hexToRgbChannels(bgSurfaceHex, '12 15 13');
+    const textRgb = hexToRgbChannels(textPrimaryHex, '244 246 240');
+
+    // PaaS Semantic Design Tokens
+    root.style.setProperty('--color-bg-primary', bgPrimaryHex);
+    root.style.setProperty('--color-bg-surface', bgSurfaceHex);
+    root.style.setProperty('--color-text-primary', textPrimaryHex);
+    root.style.setProperty('--color-text-muted', textMutedHex);
+    root.style.setProperty('--color-accent', accentHex);
+    root.style.setProperty('--color-accent-hover', accentHoverHex);
+    root.style.setProperty('--color-accent-secondary', secondaryHex);
 
     // Canonical RGB Channels for Tailwind CSS v3 & Alpha Modifiers
     root.style.setProperty('--color-primary-rgb', primaryRgb);
@@ -234,67 +377,122 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     root.style.setProperty('--color-text-rgb', textRgb);
 
     // Direct CSS Variables & Legacy Bridges
-    root.style.setProperty('--amber-primary-hex', cfg.primaryColor);
+    root.style.setProperty('--amber-primary-hex', accentHex);
     root.style.setProperty('--amber-primary', primaryRgb);
     root.style.setProperty('--sky-accent', secondaryRgb);
     root.style.setProperty('--foreground-rgb', textRgb);
-    root.style.setProperty('--primary-color', cfg.primaryColor);
-    root.style.setProperty('--secondary-color', cfg.secondaryColor);
-    root.style.setProperty('--background-start', cfg.backgroundStart);
-    root.style.setProperty('--background-end', cfg.backgroundEnd);
-    root.style.setProperty('--accent-color', cfg.accentColor);
-    root.style.setProperty('--card-bg', cfg.cardBackground);
-    root.style.setProperty('--text-color', cfg.textColor);
-    root.style.setProperty('--heading-color', cfg.headingColor || cfg.primaryColor);
-    root.style.setProperty('--subtitle-color', cfg.subtitleColor || cfg.textColor);
-    root.style.setProperty('--button-bg', cfg.buttonBg || cfg.primaryColor);
-    root.style.setProperty('--button-text', cfg.buttonText || cfg.backgroundStart);
-    root.style.setProperty('--button-hover-bg', cfg.buttonHoverBg || '#FFC048');
-    root.style.setProperty('--button-hover-text', cfg.buttonHoverText || '#080c0a');
-    root.style.setProperty('--button-focus-ring', cfg.buttonFocusRing || cfg.primaryColor);
+    root.style.setProperty('--primary-color', accentHex);
+    root.style.setProperty('--secondary-color', secondaryHex);
+    root.style.setProperty('--background-start', bgPrimaryHex);
+    root.style.setProperty('--background-end', cfg.backgroundEnd || bgPrimaryHex);
+    root.style.setProperty('--accent-color', cfg.accentColor || accentHex);
+    root.style.setProperty('--card-bg', bgSurfaceHex);
+    root.style.setProperty('--text-color', textPrimaryHex);
+    root.style.setProperty('--heading-color', cfg.headingColor || accentHex);
+    root.style.setProperty('--subtitle-color', cfg.subtitleColor || textMutedHex);
+    root.style.setProperty('--button-bg', cfg.buttonBg || accentHex);
+    root.style.setProperty('--button-text', cfg.buttonText || bgPrimaryHex);
+    root.style.setProperty('--button-hover-bg', accentHoverHex);
+    root.style.setProperty('--button-hover-text', cfg.buttonHoverText || '#080C0A');
+    root.style.setProperty('--button-focus-ring', cfg.buttonFocusRing || accentHex);
     root.style.setProperty('--card-hover-bg', cfg.cardHoverBg || '#121714');
-    root.style.setProperty('--card-hover-border', cfg.cardHoverBorder || cfg.primaryColor);
-    root.style.setProperty('--card-focus-ring', cfg.cardFocusRing || cfg.secondaryColor);
-    root.style.setProperty('--element-hover-color', cfg.elementHoverColor || '#FFC048');
-    root.style.setProperty('--element-focus-ring', cfg.elementFocusRing || cfg.primaryColor);
+    root.style.setProperty('--card-hover-border', cfg.cardHoverBorder || accentHex);
+    root.style.setProperty('--card-focus-ring', cfg.cardFocusRing || secondaryHex);
+    root.style.setProperty('--element-hover-color', cfg.elementHoverColor || accentHoverHex);
+    root.style.setProperty('--element-focus-ring', cfg.elementFocusRing || accentHex);
     root.style.setProperty('--border-color', cfg.borderColor || `rgb(${primaryRgb} / 0.25)`);
 
-    // Inyección de Propiedades Avanzadas (Degradados, Sombras y Bordes con Anti-XSS Sanitizer)
+    // Geometry & Radius Tokens
+    const radiusScale = cfg.borderRadiusScale || 'soft';
+    let cardRadius = '1.25rem';
+    let buttonRadius = '0.75rem';
+    if (radiusScale === 'sharp') {
+      cardRadius = '4px';
+      buttonRadius = '4px';
+    } else if (radiusScale === 'modern') {
+      cardRadius = '12px';
+      buttonRadius = '12px';
+    } else if (radiusScale === 'soft') {
+      cardRadius = '20px';
+      buttonRadius = '16px';
+    } else if (radiusScale === 'pill') {
+      cardRadius = '28px';
+      buttonRadius = '9999px';
+    } else if (cfg.cardStyle === 'rounded-none') {
+      cardRadius = '0rem';
+    } else if (cfg.cardStyle === 'rounded-lg') {
+      cardRadius = '0.5rem';
+    } else if (cfg.cardStyle === 'rounded-full') {
+      cardRadius = '2rem';
+    }
+    root.style.setProperty('--radius-card', cardRadius);
+    root.style.setProperty('--radius-button', buttonRadius);
+    root.style.setProperty('--theme-card-radius', cardRadius);
+
+    // Surface Blur & Opacity Tokens
+    const surfaceStyle = cfg.surfaceStyle || 'glass_subtle';
+    let surfaceBlur = '12px';
+    let surfaceOpacity = '0.82';
+    if (surfaceStyle === 'solid') {
+      surfaceBlur = '0px';
+      surfaceOpacity = '1';
+    } else if (surfaceStyle === 'glass_deep') {
+      surfaceBlur = '24px';
+      surfaceOpacity = '0.62';
+    }
+    root.style.setProperty('--surface-blur', surfaceBlur);
+    root.style.setProperty('--surface-opacity', surfaceOpacity);
+    root.setAttribute('data-surface-style', surfaceStyle);
+    root.setAttribute('data-button-variant', cfg.buttonVariant || 'solid');
+
+    // Font Heading & Body Tokens
+    const headingKey = cfg.fontHeading || cfg.fontPreset || 'cormorant';
+    let fontHeadingStack = "'Cormorant Garamond', Georgia, serif";
+    if (headingKey === 'outfit') fontHeadingStack = "'Outfit', 'Inter', sans-serif";
+    else if (headingKey === 'cinzel') fontHeadingStack = "'Cinzel', Georgia, serif";
+    else if (headingKey === 'syne') fontHeadingStack = "'Syne', sans-serif";
+
+    const bodyKey = cfg.fontBody || 'outfit';
+    let fontBodyStack = "'Outfit', 'Inter', sans-serif";
+    if (bodyKey === 'inter') fontBodyStack = "'Inter', sans-serif";
+    else if (bodyKey === 'dm-sans') fontBodyStack = "'DM Sans', 'Inter', sans-serif";
+    else if (bodyKey === 'plus-jakarta') fontBodyStack = "'Plus Jakarta Sans', 'Inter', sans-serif";
+
+    root.style.setProperty('--font-heading', fontHeadingStack);
+    root.style.setProperty('--font-body', fontBodyStack);
+    root.style.setProperty('--theme-heading-font', fontHeadingStack);
+
+    // Inyección de Propiedades Avanzadas (Sanitizadas)
     root.style.setProperty('--theme-bg-gradient', sanitizeCssProperty(cfg.backgroundGradient, ''));
     root.style.setProperty('--theme-box-shadow', sanitizeCssProperty(cfg.cardBoxShadow, ''));
     root.style.setProperty('--theme-border-width', sanitizeCssProperty(cfg.borderWidth, '1px'));
     root.style.setProperty('--theme-border-opacity', String(cfg.borderOpacity ?? 0.25));
     root.style.setProperty('--theme-border-style', sanitizeCssProperty(cfg.borderStylePreset, 'solid'));
 
-    // Card radius mapping
-    let radius = '2rem';
-    if (cfg.cardStyle === 'rounded-2xl') radius = '1.25rem';
-    else if (cfg.cardStyle === 'rounded-lg') radius = '0.5rem';
-    else if (cfg.cardStyle === 'rounded-none') radius = '0rem';
-    root.style.setProperty('--theme-card-radius', radius);
-
-    // Font preset mapping
-    let fontSerif = "'Cormorant Garamond', Georgia, serif";
-    if (cfg.fontPreset === 'outfit') fontSerif = "'Outfit', 'Inter', sans-serif";
-    else if (cfg.fontPreset === 'cinzel') fontSerif = "'Cinzel Decorative', Georgia, serif";
-    else if (cfg.fontPreset === 'syne') fontSerif = "'Syne', sans-serif";
-    root.style.setProperty('--theme-heading-font', fontSerif);
-
     // Particle CSS variables
     root.style.setProperty('--particle-density', String(cfg.particleDensity ?? 65));
     root.style.setProperty('--particle-speed', String(cfg.particleSpeed ?? 1.0));
-    root.style.setProperty('--particle-color', cfg.particleColor || cfg.primaryColor || '#E5A93B');
-    root.style.setProperty('--particle-shadow', cfg.particleShadow || cfg.particleColor || cfg.primaryColor || '#E5A93B');
+    root.style.setProperty('--particle-color', cfg.particleColor || accentHex);
+    root.style.setProperty('--particle-shadow', cfg.particleShadow || cfg.particleColor || accentHex);
 
     // Data attributes for layout selectors & animations
     root.setAttribute('data-theme-pattern', cfg.backgroundPattern || 'stars');
     root.setAttribute('data-theme-shape', cfg.particleShape || 'moon');
-    root.setAttribute('data-theme-card-style', cfg.cardStyle || 'rounded-full');
+    root.setAttribute('data-theme-card-style', cfg.cardStyle || 'rounded-2xl');
     root.setAttribute('data-theme-animation', cfg.animationPreset || 'none');
     root.setAttribute('data-theme-image-filter', cfg.imageFilter || 'none');
     root.setAttribute('data-theme-mode', cfg.themeMode || 'global');
+    root.setAttribute('data-theme-preset', cfg.presetName || 'ambar-imperial');
 
-    // Smooth CSS Transition Injection for Live Dashboard Theme Customization
+    // Dynamic Favicon update (HTTPS or safe relative path only)
+    if (cfg.faviconUrl && isSafeAssetUrl(cfg.faviconUrl)) {
+      const iconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
+      if (iconLink && iconLink.getAttribute('href') !== cfg.faviconUrl) {
+        iconLink.setAttribute('href', cfg.faviconUrl);
+      }
+    }
+
+    // Smooth CSS Transition Injection (Static, zero user-authored CSS)
     let baseTransitionTag = document.getElementById('ms-ambar-theme-transition-css');
     if (!baseTransitionTag) {
       baseTransitionTag = document.createElement('style');
@@ -303,18 +501,9 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     }
     baseTransitionTag.textContent = `
       :root, section[data-section-key], .themed-card, .themed-button {
-        transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, border-radius 0.25s ease;
       }
     `;
-
-    // Custom CSS injection
-    let customStyleTag = document.getElementById('ms-ambar-custom-theme-css');
-    if (!customStyleTag) {
-      customStyleTag = document.createElement('style');
-      customStyleTag.id = 'ms-ambar-custom-theme-css';
-      document.head.appendChild(customStyleTag);
-    }
-    customStyleTag.textContent = sanitizeCssProperty(cfg.customCss, '');
 
     // Synchronize legacy theme session storage key
     try {
@@ -324,13 +513,24 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     }
   };
 
-  const getSavedLocalTheme = (): Partial<ThemeConfig> | null => {
-    if (typeof window === 'undefined') return null;
+  const persistPublishedThemeSnapshot = (cfg: ThemeConfig) => {
+    if (typeof window === 'undefined') return;
     try {
-      const raw = localStorage.getItem(LOCAL_STORAGE_THEME_KEY);
-      return raw ? JSON.parse(raw) : null;
+      localStorage.setItem(LOCAL_STORAGE_PUBLISHED_KEY, JSON.stringify({
+        bgPrimary: cfg.bgPrimary || cfg.backgroundStart,
+        bgSurface: cfg.bgSurface || cfg.cardBackground,
+        textPrimary: cfg.textPrimary || cfg.textColor,
+        textMuted: cfg.textMuted || '#9CA3AF',
+        accentPrimary: cfg.accentPrimary || cfg.primaryColor,
+        accentSecondary: cfg.accentSecondary || cfg.secondaryColor,
+        buttonHoverBg: cfg.buttonHoverBg || '#FFC048',
+        borderRadiusScale: cfg.borderRadiusScale || 'soft',
+        surfaceStyle: cfg.surfaceStyle || 'glass_subtle',
+        fontHeading: cfg.fontHeading || cfg.fontPreset || 'cormorant',
+        fontBody: cfg.fontBody || 'outfit',
+      }));
     } catch {
-      return null;
+      // Ignore storage quota errors
     }
   };
 
@@ -347,75 +547,34 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     try {
       if (isMountedRef.current) setLoading(true);
       const apiUrl = getApiUrl();
-      const url = eventId 
-        ? `${apiUrl}/tickets/theme/active/?event_id=${eventId}`
-        : `${apiUrl}/tickets/theme/active/`;
-      
-      const res = await axios.get(url);
-      if (!isMountedRef.current) return;
-      let baseThemeData: ThemeConfig = DEFAULT_THEME;
-
-      if (res.data) {
-        const d = res.data;
-        baseThemeData = {
-          themeMode: d.theme_mode || 'global',
-          primaryColor: d.primary_color || DEFAULT_THEME.primaryColor,
-          secondaryColor: d.secondary_color || DEFAULT_THEME.secondaryColor,
-          backgroundStart: d.background_start || DEFAULT_THEME.backgroundStart,
-          backgroundEnd: d.background_end || DEFAULT_THEME.backgroundEnd,
-          backgroundGradient: d.background_gradient || DEFAULT_THEME.backgroundGradient,
-          accentColor: d.accent_color || DEFAULT_THEME.accentColor,
-          cardBackground: d.card_background || DEFAULT_THEME.cardBackground,
-          cardBoxShadow: d.card_box_shadow || DEFAULT_THEME.cardBoxShadow,
-          borderWidth: d.border_width || DEFAULT_THEME.borderWidth,
-          borderOpacity: d.border_opacity ?? DEFAULT_THEME.borderOpacity,
-          borderStylePreset: d.border_style_preset || DEFAULT_THEME.borderStylePreset,
-          textColor: d.text_color || DEFAULT_THEME.textColor,
-          headingColor: d.heading_color || d.primary_color || DEFAULT_THEME.headingColor,
-          subtitleColor: d.subtitle_color || d.text_color || DEFAULT_THEME.subtitleColor,
-          buttonBg: d.button_bg || d.primary_color || DEFAULT_THEME.buttonBg,
-          buttonText: d.button_text || d.background_start || DEFAULT_THEME.buttonText,
-          buttonHoverBg: d.button_hover_bg || DEFAULT_THEME.buttonHoverBg,
-          buttonHoverText: d.button_hover_text || DEFAULT_THEME.buttonHoverText,
-          buttonFocusRing: d.button_focus_ring || DEFAULT_THEME.buttonFocusRing,
-          cardHoverBg: d.card_hover_bg || DEFAULT_THEME.cardHoverBg,
-          cardHoverBorder: d.card_hover_border || DEFAULT_THEME.cardHoverBorder,
-          cardFocusRing: d.card_focus_ring || DEFAULT_THEME.cardFocusRing,
-          elementHoverColor: d.element_hover_color || DEFAULT_THEME.elementHoverColor,
-          elementFocusRing: d.element_focus_ring || DEFAULT_THEME.elementFocusRing,
-          borderColor: d.border_color || DEFAULT_THEME.borderColor,
-          particleShape: d.particle_shape || DEFAULT_THEME.particleShape,
-          particleDensity: d.particle_density ?? DEFAULT_THEME.particleDensity,
-          particleSpeed: d.particle_speed ?? DEFAULT_THEME.particleSpeed,
-          particleColor: d.particle_color || DEFAULT_THEME.particleColor,
-          particleShadow: d.particle_shadow || DEFAULT_THEME.particleShadow,
-          cardStyle: d.card_style || DEFAULT_THEME.cardStyle,
-          backgroundPattern: d.background_pattern || DEFAULT_THEME.backgroundPattern,
-          fontPreset: d.font_preset || DEFAULT_THEME.fontPreset,
-          animationPreset: d.animation_preset || DEFAULT_THEME.animationPreset,
-          imageFilter: d.image_filter || DEFAULT_THEME.imageFilter,
-          customCss: d.custom_css || '',
-          sectionThemes: d.section_themes || {},
-          eventId: d.event_id || null,
-          eventTitle: d.event_title || null,
-        };
+      let res;
+      if (eventId) {
+        res = await axios.get(`${apiUrl}/tickets/theme/active/?event_id=${eventId}`);
+      } else {
+        try {
+          res = await axios.get(`${apiUrl}/theme/current/`);
+        } catch {
+          res = await axios.get(`${apiUrl}/tickets/theme/active/`);
+        }
       }
+      if (!isMountedRef.current) return;
 
-      // Merge local draft override if available so changes persist across navigations
-      const localDraft = getSavedLocalTheme();
-      const finalTheme = localDraft ? { ...baseThemeData, ...localDraft } : baseThemeData;
+      const finalTheme = res?.data && Object.keys(res.data).length > 0
+        ? mapServerResponseToThemeConfig(res.data)
+        : DEFAULT_THEME;
 
       if (isMountedRef.current) {
+        setServerTheme(finalTheme);
         setTheme(finalTheme);
         applyThemeToDOM(finalTheme);
+        if (!eventId) persistPublishedThemeSnapshot(finalTheme);
       }
     } catch (err) {
       if (!isMountedRef.current) return;
       console.warn('[EventThemeContext] Failed to load theme from backend, applying defaults:', err);
-      const localDraft = getSavedLocalTheme();
-      const finalTheme = localDraft ? { ...DEFAULT_THEME, ...localDraft } : DEFAULT_THEME;
-      setTheme(finalTheme);
-      applyThemeToDOM(finalTheme);
+      setServerTheme(DEFAULT_THEME);
+      setTheme(DEFAULT_THEME);
+      applyThemeToDOM(DEFAULT_THEME);
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
@@ -425,23 +584,30 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
     setTheme(prev => {
       const updated = { ...prev, ...override };
       applyThemeToDOM(updated);
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem(LOCAL_STORAGE_THEME_KEY, JSON.stringify(updated));
-        } catch (e) {
-          console.error('[EventThemeContext] Error writing local theme draft:', e);
-        }
-      }
       return updated;
     });
   };
 
+  const commitPublishedTheme = (saved: Partial<ThemeConfig>) => {
+    const mapped = (saved as any).bg_primary || (saved as any).accent_primary || (saved as any).primary_color
+      ? mapServerResponseToThemeConfig(saved)
+      : { ...theme, ...saved };
+    setServerTheme(mapped);
+    setTheme(mapped);
+    applyThemeToDOM(mapped);
+    persistPublishedThemeSnapshot(mapped);
+  };
+
+  const discardDraftChanges = () => {
+    setTheme(serverTheme);
+    applyThemeToDOM(serverTheme);
+  };
+
   const resetThemeToDefaults = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(LOCAL_STORAGE_THEME_KEY);
-    }
+    setServerTheme(DEFAULT_THEME);
     setTheme(DEFAULT_THEME);
     applyThemeToDOM(DEFAULT_THEME);
+    persistPublishedThemeSnapshot(DEFAULT_THEME);
   };
 
   const clearSectionOverrides = () => {
@@ -499,8 +665,11 @@ export const EventThemeContextProvider: React.FC<{ children: React.ReactNode }> 
   return (
     <EventThemeContext.Provider value={{ 
       theme, 
+      serverTheme,
       loading, 
       setThemeOverride, 
+      commitPublishedTheme,
+      discardDraftChanges,
       fetchThemeForEvent, 
       getSectionTheme,
       resetThemeToDefaults,

@@ -4,6 +4,7 @@ import * as React from 'react';
 import Navbar from './Navbar';
 import ThemedSection from './ThemedSection';
 import CartDrawer from './CartDrawer';
+import { useEventTheme } from '../context/EventThemeContext';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -11,6 +12,7 @@ interface LayoutProps {
 
 const Layout = ({ children }: LayoutProps) => {
   const router = useRouter();
+  const { theme } = useEventTheme();
 
   // Exclude marketing navbar and footer on auth screens and admin panels
   const isAuthOrAdmin =
@@ -55,19 +57,26 @@ const Layout = ({ children }: LayoutProps) => {
       </main>
 
       {/* Footer (Nature inspired - Static & Stable) */}
-      <ThemedSection sectionKey="footer" className="relative z-10 py-12 px-6 mt-16 border-t border-amber-honey/20 bg-[#0c0f0d] rounded-t-[2.5rem] md:rounded-t-[3.5rem] md:py-16 md:px-10 md:mt-24 shadow-2xl">
+      <ThemedSection
+        sectionKey="footer"
+        className="relative z-10 py-12 px-6 mt-16 border-t border-amber-honey/20 rounded-t-[2.5rem] md:rounded-t-[3.5rem] md:py-16 md:px-10 md:mt-24 shadow-2xl"
+      >
         <div className="max-w-[1200px] mx-auto grid md:grid-cols-4 gap-12">
           <div className="col-span-2">
             <Link href="/" className="inline-block mb-6">
-              <img src="/logos/ms_ambar_logo_b.png" alt="Ms Ambar" className="h-10 w-auto object-contain hover:opacity-80 transition-opacity duration-300" />
+              <img
+                src={theme.logoUrl || "/logos/ms_ambar_logo_b.png"}
+                alt="Ms Ambar"
+                className="h-10 w-auto object-contain hover:opacity-80 transition-opacity duration-300"
+              />
             </Link>
-            <p className="text-neutral-400 text-sm max-w-sm leading-relaxed">
+            <p style={{ color: 'var(--color-text-muted, #9CA3AF)' }} className="text-sm max-w-sm leading-relaxed">
               Cantautora sonorense; artista independiente de México para el mundo.
             </p>
           </div>
           <div>
             <h4 className="text-xs font-black uppercase tracking-widest mb-6 text-amber-honey">Navegación</h4>
-            <ul className="space-y-4 text-xs font-bold text-neutral-300">
+            <ul style={{ color: 'var(--color-text-primary, #F4F6F0)' }} className="space-y-4 text-xs font-bold opacity-85">
               <li><a href="/" className="hover:text-amber-honey transition-colors">Inicio</a></li>
               <li><a href="/comprar-boletos" className="hover:text-amber-honey transition-colors">Accesos</a></li>
               <li><a href="/musica" className="hover:text-amber-honey transition-colors">Música</a></li>

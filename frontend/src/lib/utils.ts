@@ -104,3 +104,33 @@ export function getAccessibleTextColor(hexColor?: string, preferredTextColor?: s
     return '#F4F6F0';
   }
 }
+
+export function getRelativeLuminance(hexColor?: string): number | null {
+  if (!hexColor || typeof hexColor !== 'string') return null;
+  let cleanHex = hexColor.replace('#', '').trim();
+  if (cleanHex.length === 3) {
+    cleanHex = cleanHex.split('').map(c => c + c).join('');
+  }
+  if (!/^[0-9A-Fa-f]{6}$/.test(cleanHex)) return null;
+  const r = parseInt(cleanHex.substring(0, 2), 16) / 255;
+  const g = parseInt(cleanHex.substring(2, 4), 16) / 255;
+  const b = parseInt(cleanHex.substring(4, 6), 16) / 255;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+export function getContrastRatio(hexA?: string, hexB?: string): number {
+  const lumA = getRelativeLuminance(hexA);
+  const lumB = getRelativeLuminance(hexB);
+  if (lumA === null || lumB === null) return 0;
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function getWcagLevel(ratio: number): 'AAA' | 'AA' | 'AA-Large' | 'FAIL' {
+  if (ratio >= 7) return 'AAA';
+  if (ratio >= 4.5) return 'AA';
+  if (ratio >= 3) return 'AA-Large';
+  return 'FAIL';
+}

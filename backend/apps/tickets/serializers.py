@@ -363,6 +363,157 @@ class TicketSerializer(serializers.ModelSerializer):
         return "Entrada General"
 
 
+import re
+
+HEX_COLOR_RE = re.compile(r'^#[0-9A-Fa-f]{6}$')
+
+ALLOWED_PRESET_NAMES = {'ambar-imperial', 'obsidian-nocturno', 'marfil-editorial', 'bronce-grafito', 'custom'}
+ALLOWED_FONT_HEADINGS = {'cormorant', 'outfit', 'cinzel', 'syne'}
+ALLOWED_FONT_BODIES = {'outfit', 'inter', 'dm-sans', 'plus-jakarta'}
+ALLOWED_RADIUS_SCALES = {'sharp', 'modern', 'soft', 'pill'}
+ALLOWED_SURFACE_STYLES = {'solid', 'glass_subtle', 'glass_deep'}
+ALLOWED_BUTTON_VARIANTS = {'solid', 'gradient', 'outline'}
+ALLOWED_CARD_STYLES = {'rounded-full', 'rounded-2xl', 'rounded-lg', 'rounded-none'}
+ALLOWED_BORDER_STYLES = {'solid', 'glass', 'dashed', 'dotted'}
+ALLOWED_THEME_MODES = {'global', 'section'}
+
+
+def validate_strict_hex_color(value: str, field_name: str, allow_blank: bool = False) -> str:
+    if value is None or value == '':
+        if allow_blank:
+            return ''
+        raise serializers.ValidationError(f"El campo {field_name} requiere un color HEX válido (#RRGGBB).")
+    if not isinstance(value, str) or not HEX_COLOR_RE.match(value.strip()):
+        raise serializers.ValidationError(f"Formato HEX inválido en {field_name}. Se requiere #RRGGBB.")
+    return value.strip().upper()
+
+
+def validate_safe_asset_url(value: str, field_name: str) -> str:
+    if not value:
+        return ''
+    val = value.strip()
+    val_lower = val.lower()
+    if any(bad in val_lower for bad in ('javascript:', 'data:', 'vbscript:', '<script', '</script')):
+        raise serializers.ValidationError(f"URL no permitida en {field_name}.")
+    if val.startswith('/') and not val.startswith('//'):
+        return val
+    if val.startswith('https://'):
+        return val
+    raise serializers.ValidationError(f"{field_name} debe ser una ruta relativa segura (/...) o una URL HTTPS.")
+
+
+class SiteThemeConfigSerializer(serializers.ModelSerializer):
+    """
+    Serializer autoritativo y endurecido (AppSec) para /api/theme/current/.
+    Valida estrictamente HEX (#RRGGBB), listas blancas de enums y URLs HTTPS/relativas.
+    """
+    updated_at = serializers.DateTimeField(read_only=True)
+
+    class Meta:
+        model = SiteSettings
+        fields = [
+            'preset_name',
+            'bg_primary', 'bg_surface', 'text_primary', 'text_muted',
+            'accent_primary', 'accent_secondary',
+            'font_heading', 'font_body',
+            'border_radius_scale', 'surface_style', 'button_variant',
+            'logo_url', 'favicon_url',
+            'theme_mode', 'background_end', 'accent_color',
+            'button_hover_bg', 'button_hover_text', 'button_focus_ring',
+            'card_hover_bg', 'card_hover_border', 'card_focus_ring',
+            'element_hover_color', 'element_focus_ring',
+            'particle_shape', 'particle_density', 'particle_speed',
+            'particle_color', 'particle_shadow',
+            'background_pattern', 'border_width', 'border_opacity', 'border_style_preset',
+            'section_themes', 'updated_at',
+        ]
+
+    def validate_bg_primary(self, v): return validate_strict_hex_color(v, 'bg_primary')
+    def validate_bg_surface(self, v): return validate_strict_hex_color(v, 'bg_surface')
+    def validate_text_primary(self, v): return validate_strict_hex_color(v, 'text_primary')
+    def validate_text_muted(self, v): return validate_strict_hex_color(v, 'text_muted')
+    def validate_accent_primary(self, v): return validate_strict_hex_color(v, 'accent_primary')
+    def validate_accent_secondary(self, v): return validate_strict_hex_color(v, 'accent_secondary')
+    def validate_background_end(self, v): return validate_strict_hex_color(v, 'background_end')
+    def validate_accent_color(self, v): return validate_strict_hex_color(v, 'accent_color')
+    def validate_button_hover_bg(self, v): return validate_strict_hex_color(v, 'button_hover_bg')
+    def validate_button_hover_text(self, v): return validate_strict_hex_color(v, 'button_hover_text')
+    def validate_button_focus_ring(self, v): return validate_strict_hex_color(v, 'button_focus_ring')
+    def validate_card_hover_bg(self, v): return validate_strict_hex_color(v, 'card_hover_bg')
+    def validate_card_hover_border(self, v): return validate_strict_hex_color(v, 'card_hover_border')
+    def validate_card_focus_ring(self, v): return validate_strict_hex_color(v, 'card_focus_ring')
+    def validate_element_hover_color(self, v): return validate_strict_hex_color(v, 'element_hover_color')
+    def validate_element_focus_ring(self, v): return validate_strict_hex_color(v, 'element_focus_ring')
+    def validate_particle_color(self, v): return validate_strict_hex_color(v, 'particle_color', allow_blank=True)
+
+    def validate_preset_name(self, v):
+        if v not in ALLOWED_PRESET_NAMES:
+            raise serializers.ValidationError("Preset de tema no permitido.")
+        return v
+
+    def validate_font_heading(self, v):
+        if v not in ALLOWED_FONT_HEADINGS:
+            raise serializers.ValidationError("Fuente de encabezados no permitida.")
+        return v
+
+    def validate_font_body(self, v):
+        if v not in ALLOWED_FONT_BODIES:
+            raise serializers.ValidationError("Fuente de cuerpo no permitida.")
+        return v
+
+    def validate_border_radius_scale(self, v):
+        if v not in ALLOWED_RADIUS_SCALES:
+            raise serializers.ValidationError("Escala de radio de borde no permitida.")
+        return v
+
+    def validate_surface_style(self, v):
+        if v not in ALLOWED_SURFACE_STYLES:
+            raise serializers.ValidationError("Estilo de superficie no permitido.")
+        return v
+
+    def validate_button_variant(self, v):
+        if v not in ALLOWED_BUTTON_VARIANTS:
+            raise serializers.ValidationError("Variante de botón no permitida.")
+        return v
+
+    def validate_border_style_preset(self, v):
+        if v and v not in ALLOWED_BORDER_STYLES:
+            raise serializers.ValidationError("Estilo de borde no permitido.")
+        return v
+
+    def validate_theme_mode(self, v):
+        if v not in ALLOWED_THEME_MODES:
+            raise serializers.ValidationError("Modo de tema no permitido.")
+        return v
+
+    def validate_logo_url(self, v): return validate_safe_asset_url(v, 'logo_url')
+    def validate_favicon_url(self, v): return validate_safe_asset_url(v, 'favicon_url')
+
+    def update(self, instance, validated_data):
+        # Sincronizar tokens PaaS con campos legacy para compatibilidad total
+        if 'bg_primary' in validated_data:
+            validated_data['background_start'] = validated_data['bg_primary']
+        if 'bg_surface' in validated_data:
+            validated_data['card_background'] = validated_data['bg_surface']
+        if 'text_primary' in validated_data:
+            validated_data['text_color'] = validated_data['text_primary']
+        if 'accent_primary' in validated_data:
+            validated_data['primary_color'] = validated_data['accent_primary']
+        if 'accent_secondary' in validated_data:
+            validated_data['secondary_color'] = validated_data['accent_secondary']
+        if 'font_heading' in validated_data:
+            validated_data['font_preset'] = validated_data['font_heading']
+        if 'border_radius_scale' in validated_data:
+            radius_map = {
+                'sharp': 'rounded-none',
+                'modern': 'rounded-lg',
+                'soft': 'rounded-2xl',
+                'pill': 'rounded-full',
+            }
+            validated_data['card_style'] = radius_map.get(validated_data['border_radius_scale'], 'rounded-2xl')
+        return super().update(instance, validated_data)
+
+
 class SiteSettingsSerializer(serializers.ModelSerializer):
     fee_config = serializers.SerializerMethodField()
     theme_config = serializers.ReadOnlyField(source='get_theme_config')
@@ -374,6 +525,9 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
         fields = [
             'tickets_page_subtitle', 'homepage_cta_text', 'fee_config', 'theme_config',
             'bio_badge', 'bio_title', 'bio_image', 'bio_image_url', 'bio_location', 'bio_content', 'bio_cta_text', 'bio_cta_url',
+            'preset_name', 'bg_primary', 'bg_surface', 'text_primary', 'text_muted',
+            'accent_primary', 'accent_secondary', 'font_heading', 'font_body',
+            'border_radius_scale', 'surface_style', 'button_variant', 'logo_url', 'favicon_url', 'updated_at',
             'theme_mode', 'primary_color', 'secondary_color', 'background_start', 'background_end',
             'background_gradient', 'accent_color', 'card_background', 'card_box_shadow',
             'border_width', 'border_opacity', 'border_style_preset', 'text_color',
@@ -382,6 +536,22 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             'element_hover_color', 'element_focus_ring',
             'particle_shape', 'particle_density', 'particle_speed', 'particle_color', 'particle_shadow', 'card_style', 'background_pattern', 'font_preset', 'allow_canvas_zoom', 'custom_css', 'section_themes'
         ]
+
+    def validate_primary_color(self, v): return validate_strict_hex_color(v, 'primary_color')
+    def validate_secondary_color(self, v): return validate_strict_hex_color(v, 'secondary_color')
+    def validate_background_start(self, v): return validate_strict_hex_color(v, 'background_start')
+    def validate_background_end(self, v): return validate_strict_hex_color(v, 'background_end')
+    def validate_accent_color(self, v): return validate_strict_hex_color(v, 'accent_color')
+    def validate_card_background(self, v): return validate_strict_hex_color(v, 'card_background')
+    def validate_text_color(self, v): return validate_strict_hex_color(v, 'text_color')
+    def validate_bg_primary(self, v): return validate_strict_hex_color(v, 'bg_primary')
+    def validate_bg_surface(self, v): return validate_strict_hex_color(v, 'bg_surface')
+    def validate_text_primary(self, v): return validate_strict_hex_color(v, 'text_primary')
+    def validate_text_muted(self, v): return validate_strict_hex_color(v, 'text_muted')
+    def validate_accent_primary(self, v): return validate_strict_hex_color(v, 'accent_primary')
+    def validate_accent_secondary(self, v): return validate_strict_hex_color(v, 'accent_secondary')
+    def validate_logo_url(self, v): return validate_safe_asset_url(v, 'logo_url')
+    def validate_favicon_url(self, v): return validate_safe_asset_url(v, 'favicon_url')
 
     def _sanitize_css_str(self, value: str, field_name: str) -> str:
         if not value:

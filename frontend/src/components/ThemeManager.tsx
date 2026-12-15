@@ -1,21 +1,43 @@
 /**
  * @file ThemeManager.tsx
- * @description Editor de Temas y Visual Inspector Ultra-Premium para Ms Ambar.
- * Proporciona un panel de control contextual y un Live Preview Canvas interactivo con sincronización a 60 FPS.
+ * @description Estudio Visual de Marca y Apariencia PaaS para Ms Ambar.
+ * Incluye Presets Ejecutivos, Tokens Semánticos, Verificador WCAG AA/AAA en vivo,
+ * Selector Contextual de Página/Sección y Vista Previa Multi-Pantalla (Landing / Internas / Móvil 390px).
  */
 
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import axios from 'axios';
-import { useEventTheme, ThemeConfig, SectionThemeSpec } from '../context/EventThemeContext';
-import { 
-  Palette, Sparkles, Check, RefreshCw, Eye, Sliders, Layers, Type, 
-  Paintbrush, Layout, Settings, Compass
+import {
+  useEventTheme,
+  SectionThemeSpec,
+  BorderRadiusScale,
+  SurfaceStyle,
+  ButtonVariant,
+  isValidHexColor,
+  isSafeAssetUrl,
+} from '../context/EventThemeContext';
+import {
+  Sparkles,
+  Check,
+  RefreshCw,
+  Eye,
+  Sliders,
+  Type,
+  Paintbrush,
+  Compass,
+  AlertTriangle,
+  ShieldCheck,
+  Smartphone,
+  Monitor,
+  FileText,
+  RotateCcw,
+  Undo2,
+  Image as ImageIcon,
+  Shapes,
 } from 'lucide-react';
 import { showToast } from '../lib/notifications';
-import { getApiUrl, getAccessibleTextColor } from '../lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
+import { getApiUrl, getAccessibleTextColor, getContrastRatio, getWcagLevel } from '../lib/utils';
 
-/** Presets de formas de partículas para el canvas místico */
 const SHAPE_OPTIONS = [
   { id: 'moon', label: 'Media Luna', icon: '🌙' },
   { id: 'circle', label: 'Círculo / Mundo', icon: '🌐' },
@@ -36,27 +58,43 @@ const SHAPE_OPTIONS = [
   { id: 'none', label: 'Partículas Libres', icon: '✨' },
 ];
 
-/** Presets de estilos de redondeo para tarjetas */
-const CARD_STYLE_OPTIONS = [
-  { id: 'rounded-full', label: 'Ultra Suave (Píldoras y Cristal)', radius: '2.0rem' },
-  { id: 'rounded-2xl', label: 'Moderno (Esquinas Medias Elegantes)', radius: '1.25rem' },
-  { id: 'rounded-lg', label: 'Clásico (Esquinas Sutiles)', radius: '0.5rem' },
-  { id: 'rounded-none', label: 'Recto / Neobrutalismo', radius: '0rem' },
+const FONT_HEADING_OPTIONS = [
+  { id: 'cormorant', label: 'Cormorant Garamond (Elegante & Místico)' },
+  { id: 'outfit', label: 'Outfit (Moderno & Tecnológico)' },
+  { id: 'cinzel', label: 'Cinzel (Editorial & Lujo)' },
+  { id: 'syne', label: 'Syne (Vanguardista & Artístico)' },
 ];
 
-/** Presets de fuentes tipográficas */
-const FONT_PRESET_OPTIONS = [
-  { id: 'cormorant', label: 'Cormorant Garamond (Elegante & Místico)', sample: 'Ms Ambar Concert' },
-  { id: 'outfit', label: 'Outfit / Inter (Moderno & Tecnológico)', sample: 'Ms Ambar Concert' },
-  { id: 'cinzel', label: 'Cinzel Decorative (Editorial & Lujo)', sample: 'Ms Ambar Concert' },
-  { id: 'syne', label: 'Syne (Vanguardista & Artístico)', sample: 'Ms Ambar Concert' },
+const FONT_BODY_OPTIONS = [
+  { id: 'outfit', label: 'Outfit (Moderno & Limpio)' },
+  { id: 'inter', label: 'Inter (UI Precisa)' },
+  { id: 'dm-sans', label: 'DM Sans (Editorial Geométrico)' },
+  { id: 'plus-jakarta', label: 'Plus Jakarta Sans (Contemporáneo)' },
 ];
 
-/** Estructura contextual de las 13 Páginas del proyecto y sus Secciones correspondientes */
+const RADIUS_SCALE_OPTIONS: { id: BorderRadiusScale; label: string; previewPx: string }[] = [
+  { id: 'sharp', label: 'Agudo (4px)', previewPx: '4px' },
+  { id: 'modern', label: 'Moderno (12px)', previewPx: '12px' },
+  { id: 'soft', label: 'Suave (20px)', previewPx: '20px' },
+  { id: 'pill', label: 'Pill', previewPx: '9999px' },
+];
+
+const SURFACE_STYLE_OPTIONS: { id: SurfaceStyle; label: string; desc: string }[] = [
+  { id: 'solid', label: 'Sólido', desc: 'Sin desenfoque, contraste máximo' },
+  { id: 'glass_subtle', label: 'Glass Sutil', desc: 'Blur 12px equilibrado' },
+  { id: 'glass_deep', label: 'Glass Profundo', desc: 'Blur 24px atmosférico' },
+];
+
+const BUTTON_VARIANT_OPTIONS: { id: ButtonVariant; label: string }[] = [
+  { id: 'solid', label: 'Sólido' },
+  { id: 'gradient', label: 'Degradado' },
+  { id: 'outline', label: 'Contorno' },
+];
+
 const PAGE_ROUTES = [
-  { 
-    path: '/', 
-    name: 'Landing Page (Inicio)', 
+  {
+    path: '/',
+    name: 'Landing Page (Inicio)',
     sections: [
       { id: 'hero', label: 'Hero Principal (Portada)', icon: '🌟' },
       { id: 'biography', label: 'Biografía & Cantautora', icon: '📜' },
@@ -67,7 +105,7 @@ const PAGE_ROUTES = [
       { id: 'vip_experience', label: 'Experiencia VIP Meet & Greet', icon: '👑' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/galeria',
@@ -78,7 +116,7 @@ const PAGE_ROUTES = [
       { id: 'gallery_lightbox', label: 'Visor Lightbox Polimórfico', icon: '🔍' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/biography',
@@ -87,7 +125,7 @@ const PAGE_ROUTES = [
       { id: 'biography', label: 'Sección Principal Biografía', icon: '📜' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/ambar-te-escribe',
@@ -96,7 +134,7 @@ const PAGE_ROUTES = [
       { id: 'ambar_te_escribe', label: 'Contenido Cartas & Escritos', icon: '✍️' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/blog',
@@ -105,7 +143,7 @@ const PAGE_ROUTES = [
       { id: 'blog_section', label: 'Grilla de Artículos & Posts', icon: '📰' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/comprar-boletos',
@@ -116,7 +154,7 @@ const PAGE_ROUTES = [
       { id: 'checkout_modal', label: 'Modal de Checkout & Pagos', icon: '💳' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/contacto',
@@ -125,7 +163,7 @@ const PAGE_ROUTES = [
       { id: 'contact_section', label: 'Formulario de Contacto & Booking', icon: '✉️' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/entretenimiento',
@@ -134,7 +172,7 @@ const PAGE_ROUTES = [
       { id: 'entretenimiento', label: 'Sección Mística & Juegos', icon: '🎮' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/musica',
@@ -143,7 +181,7 @@ const PAGE_ROUTES = [
       { id: 'musica', label: 'Reproductor & Álbumes', icon: '🎧' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/tienda',
@@ -152,7 +190,7 @@ const PAGE_ROUTES = [
       { id: 'tienda', label: 'Catálogo de Productos & Merchandising', icon: '🛍️' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/tour',
@@ -161,7 +199,7 @@ const PAGE_ROUTES = [
       { id: 'tour_section', label: 'Calendario de Gira', icon: '🎤' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/suscribirse',
@@ -170,7 +208,7 @@ const PAGE_ROUTES = [
       { id: 'suscribirse', label: 'Formulario VIP & Suscripción', icon: '💌' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
+    ],
   },
   {
     path: '/auth',
@@ -179,1174 +217,1122 @@ const PAGE_ROUTES = [
       { id: 'auth_card', label: 'Tarjeta Login / Registro', icon: '🔐' },
       { id: 'navbar', label: 'Navegación (Header Global)', icon: '🧭' },
       { id: 'footer', label: 'Pie de Página (Footer Global)', icon: '⚓' },
-    ]
-  }
+    ],
+  },
 ];
 
-const COLOR_PRESETS = [
-  { id: 'amber-honey', name: 'Ámbar Místico', primary: '#E5A93B', secondary: '#22A6B7', start: '#080c0a', end: '#040605', card: '#0c0f0d', text: '#F4F6F0', heading: '#E5A93B' },
-  { id: 'emerald-desert', name: 'Noche Esmeralda', primary: '#10B981', secondary: '#06B6D4', start: '#022c22', end: '#021e17', card: '#064e3b', text: '#ECFDF5', heading: '#34D399' },
-  { id: 'neon-violet', name: 'Violeta Neón', primary: '#8B5CF6', secondary: '#EC4899', start: '#0f0728', end: '#090319', card: '#1e1035', text: '#F5F3FF', heading: '#A78BFA' },
-  { id: 'royal-gold', name: 'Oro Imperial', primary: '#F59E0B', secondary: '#D97706', start: '#1c1305', end: '#0f0a02', card: '#291b07', text: '#FFFBEB', heading: '#FBBF24' },
-  { id: 'crimson-rose', name: 'Rosa Carmesí', primary: '#F43F5E', secondary: '#FB7185', start: '#1f040a', end: '#120205', card: '#330812', text: '#FFF1F2', heading: '#FDA4AF' },
-  { id: 'cyber-ocean', name: 'Océano Futuro', primary: '#0EA5E9', secondary: '#6366F1', start: '#031a2b', end: '#020f1a', card: '#082f49', text: '#F0F9FF', heading: '#38BDF8' }
+interface ExecutivePreset {
+  id: string;
+  name: string;
+  tagline: string;
+  bgPrimary: string;
+  bgSurface: string;
+  accentPrimary: string;
+  accentSecondary: string;
+  textPrimary: string;
+  textMuted: string;
+  fontHeading: string;
+  fontBody: string;
+  borderRadiusScale: BorderRadiusScale;
+  surfaceStyle: SurfaceStyle;
+  buttonVariant: ButtonVariant;
+}
+
+const EXECUTIVE_PRESETS: ExecutivePreset[] = [
+  {
+    id: 'ambar-imperial',
+    name: 'Ámbar Imperial',
+    tagline: 'Firma dorada & noche orgánica',
+    bgPrimary: '#080C0A',
+    bgSurface: '#0C0F0D',
+    accentPrimary: '#E5A93B',
+    accentSecondary: '#22A6B7',
+    textPrimary: '#F4F6F0',
+    textMuted: '#9CA3AF',
+    fontHeading: 'cormorant',
+    fontBody: 'outfit',
+    borderRadiusScale: 'soft',
+    surfaceStyle: 'glass_subtle',
+    buttonVariant: 'solid',
+  },
+  {
+    id: 'obsidian-nocturno',
+    name: 'Obsidian Nocturno',
+    tagline: 'Editorial neón & cristal profundo',
+    bgPrimary: '#050507',
+    bgSurface: '#101016',
+    accentPrimary: '#A78BFA',
+    accentSecondary: '#EC4899',
+    textPrimary: '#F8FAFC',
+    textMuted: '#94A3B8',
+    fontHeading: 'syne',
+    fontBody: 'inter',
+    borderRadiusScale: 'modern',
+    surfaceStyle: 'glass_deep',
+    buttonVariant: 'gradient',
+  },
+  {
+    id: 'marfil-editorial',
+    name: 'Marfil Editorial',
+    tagline: 'Alta costura luminosa & prensa',
+    bgPrimary: '#F7F4EE',
+    bgSurface: '#FFFFFF',
+    accentPrimary: '#9A5B13',
+    accentSecondary: '#1F4E5F',
+    textPrimary: '#1A1815',
+    textMuted: '#6B655B',
+    fontHeading: 'cinzel',
+    fontBody: 'dm-sans',
+    borderRadiusScale: 'sharp',
+    surfaceStyle: 'solid',
+    buttonVariant: 'outline',
+  },
+  {
+    id: 'bronce-grafito',
+    name: 'Bronce & Grafito',
+    tagline: 'Sobrio, cálido & arquitectónico',
+    bgPrimary: '#121212',
+    bgSurface: '#1C1B19',
+    accentPrimary: '#D49B54',
+    accentSecondary: '#6E8F82',
+    textPrimary: '#F2EFE9',
+    textMuted: '#A69F95',
+    fontHeading: 'cormorant',
+    fontBody: 'plus-jakarta',
+    borderRadiusScale: 'soft',
+    surfaceStyle: 'glass_subtle',
+    buttonVariant: 'solid',
+  },
 ];
 
-const ThemeModeSelector: React.FC<{
-  themeMode: 'global' | 'section';
-  onChange: (mode: 'global' | 'section') => void;
-}> = ({ themeMode, onChange }) => (
-  <div>
-    <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-      Modo de Aplicación:
-    </label>
-    <div className="grid grid-cols-2 gap-2 p-1 bg-[#0d110e] border border-white/20 rounded-2xl">
-      <button
-        type="button"
-        onClick={() => onChange('global')}
-        className={`py-2 text-center rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
-          themeMode === 'global' ? 'bg-amber-honey text-black font-black shadow-glow' : 'text-white/70 hover:text-white'
-        }`}
-      >
-        Paleta Global
-      </button>
-      <button
-        type="button"
-        onClick={() => onChange('section')}
-        className={`py-2 text-center rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
-          themeMode === 'section' ? 'bg-amber-honey text-black font-black shadow-glow' : 'text-white/70 hover:text-white'
-        }`}
-      >
-        Por Sección
-      </button>
+const ContrastBadge: React.FC<{ label: string; fg: string; bg: string }> = ({ label, fg, bg }) => {
+  const ratio = getContrastRatio(fg, bg);
+  const level = getWcagLevel(ratio);
+  const isPass = level === 'AA' || level === 'AAA';
+
+  return (
+    <div
+      className={`flex items-center justify-between px-3 py-2 rounded-xl border text-[11px] ${
+        isPass
+          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+          : 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+      }`}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        {isPass ? (
+          <ShieldCheck size={14} className="text-emerald-400 shrink-0" />
+        ) : (
+          <AlertTriangle size={14} className="text-amber-400 shrink-0" />
+        )}
+        <span className="truncate font-medium">{label}</span>
+      </div>
+      <span className="font-mono font-bold shrink-0 ml-2">
+        {ratio > 0 ? `${ratio.toFixed(1)}:1` : '--'} • {level}
+      </span>
     </div>
-  </div>
-);
+  );
+};
 
 export const ThemeManager: React.FC = () => {
-  const { theme, setThemeOverride, resetThemeToDefaults, clearSectionOverrides } = useEventTheme();
+  const {
+    theme,
+    serverTheme,
+    setThemeOverride,
+    commitPublishedTheme,
+    discardDraftChanges,
+    resetThemeToDefaults,
+    clearSectionOverrides,
+  } = useEventTheme();
 
-  // Contextual Page & Section selection state
+  // Studio Navigation & Preview State
   const [selectedRoutePath, setSelectedRoutePath] = useState<string>('/');
   const [selectedSectionKey, setSelectedSectionKey] = useState<string>('hero');
   const [hoveredSectionKey, setHoveredSectionKey] = useState<string | null>(null);
+  const [previewMode, setPreviewMode] = useState<'landing' | 'inner' | 'mobile'>('landing');
 
-  // Global Theme States
-  const [themeMode, setThemeMode] = useState<'global' | 'section'>(theme.themeMode || 'global');
-  const [primaryColor, setPrimaryColor] = useState('#E5A93B');
-  const [secondaryColor, setSecondaryColor] = useState('#22A6B7');
-  const [backgroundStart, setBackgroundStart] = useState('#080c0a');
-  const [backgroundEnd, setBackgroundEnd] = useState('#040605');
-  const [backgroundGradient, setBackgroundGradient] = useState('');
-  const [accentColor, setAccentColor] = useState('#9F2B00');
-  const [cardBackground, setCardBackground] = useState('#0c0f0d');
-  const [cardBoxShadow, setCardBoxShadow] = useState('');
-  const [borderWidth, setBorderWidth] = useState('1px');
-  const [borderOpacity, setBorderOpacity] = useState(0.25);
-  const [borderStylePreset, setBorderStylePreset] = useState('solid');
-  const [textColor, setTextColor] = useState('#F4F6F0');
-  const [headingColor, setHeadingColor] = useState('#E5A93B');
-  const [subtitleColor, setSubtitleColor] = useState('#F4F6F0');
-  const [buttonBg, setButtonBg] = useState('#E5A93B');
-  const [buttonText, setButtonText] = useState('#080c0a');
-  const [buttonHoverBg, setButtonHoverBg] = useState('#FFC048');
-  const [buttonHoverText, setButtonHoverText] = useState('#080c0a');
-  const [buttonFocusRing, setButtonFocusRing] = useState('#E5A93B');
-  const [cardHoverBg, setCardHoverBg] = useState('#121714');
-  const [cardHoverBorder, setCardHoverBorder] = useState('#E5A93B');
-  const [cardFocusRing, setCardFocusRing] = useState('#22A6B7');
-  const [elementHoverColor, setElementHoverColor] = useState('#FFC048');
-  const [elementFocusRing, setElementFocusRing] = useState('#E5A93B');
-  const [borderColor, setBorderColor] = useState('rgba(229, 169, 59, 0.25)');
+  // PaaS Authoritative Tokens State
+  const [presetName, setPresetName] = useState<string>('ambar-imperial');
+  const [bgPrimary, setBgPrimary] = useState<string>('#080C0A');
+  const [bgSurface, setBgSurface] = useState<string>('#0C0F0D');
+  const [textPrimary, setTextPrimary] = useState<string>('#F4F6F0');
+  const [textMuted, setTextMuted] = useState<string>('#9CA3AF');
+  const [accentPrimary, setAccentPrimary] = useState<string>('#E5A93B');
+  const [accentSecondary, setAccentSecondary] = useState<string>('#22A6B7');
+  const [fontHeading, setFontHeading] = useState<string>('cormorant');
+  const [fontBody, setFontBody] = useState<string>('outfit');
+  const [borderRadiusScale, setBorderRadiusScale] = useState<BorderRadiusScale>('soft');
+  const [surfaceStyle, setSurfaceStyle] = useState<SurfaceStyle>('glass_subtle');
+  const [buttonVariant, setButtonVariant] = useState<ButtonVariant>('solid');
+  const [logoUrl, setLogoUrl] = useState<string>('/logos/ms_ambar_logo_b.png');
+  const [faviconUrl, setFaviconUrl] = useState<string>('/favicon.ico');
 
+  // Contextual & Particle Tokens State
+  const [themeMode, setThemeMode] = useState<'global' | 'section'>('global');
   const [particleShape, setParticleShape] = useState('moon');
   const [particleDensity, setParticleDensity] = useState(65);
   const [particleSpeed, setParticleSpeed] = useState(1.0);
   const [particleColor, setParticleColor] = useState('');
   const [particleShadow, setParticleShadow] = useState('');
-  const [cardStyle, setCardStyle] = useState('rounded-full');
-  const [backgroundPattern, setBackgroundPattern] = useState('stars');
-  const [fontPreset, setFontPreset] = useState('cormorant');
-  const [allowCanvasZoom, setAllowCanvasZoom] = useState<boolean>(true);
-  const [customCss, setCustomCss] = useState('');
-
-  // Section-level Themes State
   const [sectionThemes, setSectionThemes] = useState<Record<string, SectionThemeSpec>>({});
+
   const [saving, setSaving] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'saving' | 'saved'>('saved');
-
-  // Debounce Timer Ref to achieve 60 FPS smooth updates without React re-render thrashing
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
   const isInitializedRef = useRef(false);
-  const prevEventIdRef = useRef<number | string | null | undefined>(undefined);
-  const prevPayloadJsonRef = useRef<string>('');
+  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Get active route specification with Fallback Resolution
-  const currentRouteSpec = PAGE_ROUTES.find(r => r.path === selectedRoutePath) || (() => {
-    console.warn(`[ThemeManager Warning] Ruta "${selectedRoutePath}" no registrada. Aplicando Layout Preset por defecto.`);
-    return PAGE_ROUTES[0]; // Fallback safe preset
-  })();
+  const hydrateFromConfig = useCallback((cfg: typeof theme) => {
+    setPresetName(cfg.presetName || 'ambar-imperial');
+    setBgPrimary(cfg.bgPrimary || cfg.backgroundStart || '#080C0A');
+    setBgSurface(cfg.bgSurface || cfg.cardBackground || '#0C0F0D');
+    setTextPrimary(cfg.textPrimary || cfg.textColor || '#F4F6F0');
+    setTextMuted(cfg.textMuted || '#9CA3AF');
+    setAccentPrimary(cfg.accentPrimary || cfg.primaryColor || '#E5A93B');
+    setAccentSecondary(cfg.accentSecondary || cfg.secondaryColor || '#22A6B7');
+    setFontHeading(cfg.fontHeading || cfg.fontPreset || 'cormorant');
+    setFontBody(cfg.fontBody || 'outfit');
+    setBorderRadiusScale(cfg.borderRadiusScale || 'soft');
+    setSurfaceStyle(cfg.surfaceStyle || 'glass_subtle');
+    setButtonVariant(cfg.buttonVariant || 'solid');
+    setLogoUrl(cfg.logoUrl || '/logos/ms_ambar_logo_b.png');
+    setFaviconUrl(cfg.faviconUrl || '/favicon.ico');
+    setThemeMode(cfg.themeMode || 'global');
+    setParticleShape(cfg.particleShape || 'moon');
+    setParticleDensity(cfg.particleDensity ?? 65);
+    setParticleSpeed(cfg.particleSpeed ?? 1.0);
+    setParticleColor(cfg.particleColor || '');
+    setParticleShadow(cfg.particleShadow || '');
+    setSectionThemes(cfg.sectionThemes || {});
+  }, []);
 
-  // Synchronize initial values from API context (only on initial load or event switch)
   useEffect(() => {
-    if (theme && (!isInitializedRef.current || prevEventIdRef.current !== theme.eventId)) {
+    if (serverTheme && !isInitializedRef.current) {
       isInitializedRef.current = true;
-      prevEventIdRef.current = theme.eventId;
-      setPrimaryColor(theme.primaryColor || '#E5A93B');
-      setSecondaryColor(theme.secondaryColor || '#22A6B7');
-      setBackgroundStart(theme.backgroundStart || '#080c0a');
-      setBackgroundEnd(theme.backgroundEnd || '#040605');
-      setBackgroundGradient(theme.backgroundGradient || '');
-      setAccentColor(theme.accentColor || '#9F2B00');
-      setCardBackground(theme.cardBackground || '#0c0f0d');
-      setCardBoxShadow(theme.cardBoxShadow || '');
-      setBorderWidth(theme.borderWidth || '1px');
-      setBorderOpacity(theme.borderOpacity ?? 0.25);
-      setBorderStylePreset(theme.borderStylePreset || 'solid');
-      setTextColor(theme.textColor || '#F4F6F0');
-      setHeadingColor(theme.headingColor || theme.primaryColor || '#E5A93B');
-      setSubtitleColor(theme.subtitleColor || theme.textColor || '#F4F6F0');
-      setButtonBg(theme.buttonBg || theme.primaryColor || '#E5A93B');
-      setButtonText(theme.buttonText || theme.backgroundStart || '#080c0a');
-      setButtonHoverBg(theme.buttonHoverBg || '#FFC048');
-      setButtonHoverText(theme.buttonHoverText || '#080c0a');
-      setButtonFocusRing(theme.buttonFocusRing || theme.primaryColor || '#E5A93B');
-      setCardHoverBg(theme.cardHoverBg || '#121714');
-      setCardHoverBorder(theme.cardHoverBorder || theme.primaryColor || '#E5A93B');
-      setCardFocusRing(theme.cardFocusRing || theme.secondaryColor || '#22A6B7');
-      setElementHoverColor(theme.elementHoverColor || '#FFC048');
-      setElementFocusRing(theme.elementFocusRing || theme.primaryColor || '#E5A93B');
-      setBorderColor(theme.borderColor || '#E5A93B');
-      setParticleShape(theme.particleShape || 'moon');
-      setParticleDensity(theme.particleDensity ?? 65);
-      setParticleSpeed(theme.particleSpeed ?? 1.0);
-      setParticleColor(theme.particleColor || '');
-      setParticleShadow(theme.particleShadow || '');
-      setCardStyle(theme.cardStyle || 'rounded-full');
-      setBackgroundPattern(theme.backgroundPattern || 'stars');
-      setFontPreset(theme.fontPreset || 'cormorant');
-      setCustomCss(theme.customCss || '');
-      setSectionThemes(theme.sectionThemes || {});
-      setSyncStatus('saved');
+      hydrateFromConfig(serverTheme);
+      setIsDirty(false);
     }
-  }, [theme]);
+  }, [serverTheme, hydrateFromConfig]);
 
-  /**
-   * Performs real-time debounced DOM injection of CSS variables to maintain 60 FPS performance.
-   * Directs updates into documentElement styles avoiding expensive React lifecycle loops.
-   */
-  const handleLivePreview = useCallback(() => {
+  // Real-time <16ms live preview sync
+  useEffect(() => {
     if (!isInitializedRef.current) return;
-
-    const payload = {
-      themeMode,
-      primaryColor,
-      secondaryColor,
-      backgroundStart,
-      backgroundEnd,
-      backgroundGradient,
-      accentColor,
-      cardBackground,
-      cardBoxShadow,
-      borderWidth,
-      borderOpacity,
-      borderStylePreset,
-      textColor,
-      headingColor,
-      subtitleColor,
-      buttonBg,
-      buttonText,
-      buttonHoverBg,
-      buttonHoverText,
-      buttonFocusRing,
-      cardHoverBg,
-      cardHoverBorder,
-      cardFocusRing,
-      elementHoverColor,
-      elementFocusRing,
-      borderColor,
-      particleShape,
-      particleDensity,
-      particleSpeed,
-      particleColor,
-      particleShadow,
-      cardStyle,
-      backgroundPattern,
-      fontPreset,
-      customCss,
-      sectionThemes,
-    };
-
-    const payloadJson = JSON.stringify(payload);
-    if (payloadJson === prevPayloadJsonRef.current) {
-      return;
-    }
-
-    setSyncStatus('syncing');
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
 
     debounceTimerRef.current = setTimeout(() => {
-      prevPayloadJsonRef.current = payloadJson;
-      setThemeOverride(payload);
-      setSyncStatus('idle');
-    }, 50);
-  }, [themeMode, primaryColor, secondaryColor, backgroundStart, backgroundEnd, backgroundGradient, accentColor, cardBackground, cardBoxShadow, borderWidth, borderOpacity, borderStylePreset, textColor, headingColor, subtitleColor, buttonBg, buttonText, buttonHoverBg, buttonHoverText, buttonFocusRing, cardHoverBg, cardHoverBorder, cardFocusRing, elementHoverColor, elementFocusRing, borderColor, particleShape, particleDensity, particleSpeed, particleColor, particleShadow, cardStyle, backgroundPattern, fontPreset, customCss, sectionThemes, setThemeOverride]);
+      setThemeOverride({
+        presetName,
+        bgPrimary,
+        bgSurface,
+        textPrimary,
+        textMuted,
+        accentPrimary,
+        accentSecondary,
+        fontHeading,
+        fontBody,
+        borderRadiusScale,
+        surfaceStyle,
+        buttonVariant,
+        logoUrl,
+        faviconUrl,
+        themeMode,
+        primaryColor: accentPrimary,
+        secondaryColor: accentSecondary,
+        backgroundStart: bgPrimary,
+        backgroundEnd: bgPrimary,
+        cardBackground: bgSurface,
+        textColor: textPrimary,
+        headingColor: accentPrimary,
+        buttonBg: accentPrimary,
+        buttonText: getAccessibleTextColor(accentPrimary, bgPrimary),
+        fontPreset: fontHeading,
+        particleShape,
+        particleDensity,
+        particleSpeed,
+        particleColor,
+        particleShadow,
+        sectionThemes,
+      });
+    }, 12);
 
-  useEffect(() => {
-    handleLivePreview();
     return () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
-  }, [handleLivePreview]);
+  }, [
+    presetName, bgPrimary, bgSurface, textPrimary, textMuted, accentPrimary, accentSecondary,
+    fontHeading, fontBody, borderRadiusScale, surfaceStyle, buttonVariant, logoUrl, faviconUrl,
+    themeMode, particleShape, particleDensity, particleSpeed, particleColor, particleShadow,
+    sectionThemes, setThemeOverride,
+  ]);
 
-  /**
-   * Updates properties of a specific section in sectionThemes dictionary.
-   */
+  const markDirty = () => setIsDirty(true);
+
+  const currentRouteSpec = useMemo(
+    () => PAGE_ROUTES.find(r => r.path === selectedRoutePath) || PAGE_ROUTES[0],
+    [selectedRoutePath]
+  );
+
+  const applyExecutivePreset = (preset: ExecutivePreset) => {
+    setPresetName(preset.id);
+    setBgPrimary(preset.bgPrimary);
+    setBgSurface(preset.bgSurface);
+    setAccentPrimary(preset.accentPrimary);
+    setAccentSecondary(preset.accentSecondary);
+    setTextPrimary(preset.textPrimary);
+    setTextMuted(preset.textMuted);
+    setFontHeading(preset.fontHeading);
+    setFontBody(preset.fontBody);
+    setBorderRadiusScale(preset.borderRadiusScale);
+    setSurfaceStyle(preset.surfaceStyle);
+    setButtonVariant(preset.buttonVariant);
+    setThemeMode('global');
+    setIsDirty(true);
+    showToast.success(`Preset "${preset.name}" aplicado en vista previa.`);
+  };
+
   const updateSectionProp = (sectionKey: string, field: keyof SectionThemeSpec, val: any) => {
     setThemeMode('section');
-    setSectionThemes(prev => {
-      const currentSec = prev[sectionKey] || {};
-      const updatedSec = { ...currentSec, [field]: val };
-      return { ...prev, [sectionKey]: updatedSec };
-    });
+    setIsDirty(true);
+    setSectionThemes(prev => ({
+      ...prev,
+      [sectionKey]: { ...(prev[sectionKey] || {}), [field]: val },
+    }));
   };
 
-  /**
-   * Applies one-click color palette preset.
-   */
-  const applyPreset = (preset: typeof COLOR_PRESETS[0]) => {
-    setPrimaryColor(preset.primary);
-    setSecondaryColor(preset.secondary);
-    setBackgroundStart(preset.start);
-    setBackgroundEnd(preset.end);
-    setCardBackground(preset.card);
-    setTextColor(preset.text);
-    setHeadingColor(preset.heading);
-    setThemeMode('global');
-    showToast.success(`Paleta "${preset.name}" aplicada correctamente.`);
-  };
+  const handleSaveAndPublish = async () => {
+    // Client-side pre-validation matching backend AppSec rules
+    const hexFields: [string, string][] = [
+      ['Fondo Principal', bgPrimary],
+      ['Superficie', bgSurface],
+      ['Texto Principal', textPrimary],
+      ['Texto Secundario', textMuted],
+      ['Acento Primario', accentPrimary],
+      ['Acento Secundario', accentSecondary],
+    ];
+    for (const [label, val] of hexFields) {
+      if (!isValidHexColor(val)) {
+        showToast.error(`Color inválido en ${label}. Usa formato HEX #RRGGBB.`);
+        return;
+      }
+    }
+    if (logoUrl && !isSafeAssetUrl(logoUrl)) {
+      showToast.error('URL de Logo inválida. Usa ruta relativa (/...) o https://');
+      return;
+    }
+    if (faviconUrl && !isSafeAssetUrl(faviconUrl)) {
+      showToast.error('URL de Favicon inválida. Usa ruta relativa (/...) o https://');
+      return;
+    }
 
-  /**
-   * Saves updated theme configuration to Django backend.
-   */
-  const handleSave = async () => {
     setSaving(true);
-    setSyncStatus('saving');
     const token = localStorage.getItem('token');
-    const headers = { Authorization: `Bearer ${token}` };
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const apiUrl = getApiUrl();
 
     const payload = {
+      preset_name: presetName,
+      bg_primary: bgPrimary,
+      bg_surface: bgSurface,
+      text_primary: textPrimary,
+      text_muted: textMuted,
+      accent_primary: accentPrimary,
+      accent_secondary: accentSecondary,
+      font_heading: fontHeading,
+      font_body: fontBody,
+      border_radius_scale: borderRadiusScale,
+      surface_style: surfaceStyle,
+      button_variant: buttonVariant,
+      logo_url: logoUrl,
+      favicon_url: faviconUrl,
       theme_mode: themeMode,
-      primary_color: primaryColor,
-      secondary_color: secondaryColor,
-      background_start: backgroundStart,
-      background_end: backgroundEnd,
-      background_gradient: backgroundGradient,
-      accent_color: accentColor,
-      card_background: cardBackground,
-      card_box_shadow: cardBoxShadow,
-      border_width: borderWidth,
-      border_opacity: borderOpacity,
-      border_style_preset: borderStylePreset,
-      text_color: textColor,
-      heading_color: headingColor,
-      subtitle_color: subtitleColor,
-      button_bg: buttonBg,
-      button_text: buttonText,
-      button_hover_bg: buttonHoverBg,
-      button_hover_text: buttonHoverText,
-      button_focus_ring: buttonFocusRing,
-      card_hover_bg: cardHoverBg,
-      card_hover_border: cardHoverBorder,
-      card_focus_ring: cardFocusRing,
-      element_hover_color: elementHoverColor,
-      element_focus_ring: elementFocusRing,
-      border_color: borderColor,
+      background_end: bgPrimary,
       particle_shape: particleShape,
       particle_density: particleDensity,
       particle_speed: particleSpeed,
       particle_color: particleColor,
       particle_shadow: particleShadow,
-      card_style: cardStyle,
-      background_pattern: backgroundPattern,
-      font_preset: fontPreset,
-      allow_canvas_zoom: allowCanvasZoom,
-      custom_css: customCss,
       section_themes: sectionThemes,
     };
 
     try {
-      const apiUrl = getApiUrl();
-      await axios.post(`${apiUrl}/tickets/settings/`, payload, { headers });
-      setSyncStatus('saved');
-      showToast.success('¡Configuración de tema guardada en el servidor!');
+      const res = await axios.patch(`${apiUrl}/theme/current/`, payload, { headers });
+      commitPublishedTheme(res.data);
+      setIsDirty(false);
+      showToast.success('¡Tema guardado y publicado en todo el sitio!');
     } catch (e: any) {
-      console.error('Error saving theme settings:', e);
-      setSyncStatus('idle');
-      showToast.error(e.response?.data?.error || 'Error al guardar la personalización visual.');
+      console.error('Error saving theme:', e);
+      showToast.error(
+        e.response?.data?.detail ||
+          (typeof e.response?.data === 'object' ? Object.values(e.response.data).flat().join(' ') : '') ||
+          'Error al guardar el tema en el servidor.'
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  /**
-   * Handles Visual Inspector click on simulated Canvas sections, halting Event Bubbling.
-   */
+  const handleDiscard = () => {
+    discardDraftChanges();
+    hydrateFromConfig(serverTheme);
+    setIsDirty(false);
+    showToast.success('Cambios descartados. Se restauró la versión publicada.');
+  };
+
+  const handleResetToDefault = async () => {
+    const token = localStorage.getItem('token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const apiUrl = getApiUrl();
+    setSaving(true);
+    try {
+      const res = await axios.post(`${apiUrl}/theme/reset/`, {}, { headers });
+      commitPublishedTheme(res.data);
+      hydrateFromConfig(res.data);
+      setIsDirty(false);
+      showToast.success('Tema restaurado a Ámbar Imperial por defecto.');
+    } catch {
+      resetThemeToDefaults();
+      applyExecutivePreset(EXECUTIVE_PRESETS[0]);
+      setIsDirty(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleVisualInspectorSelect = (e: React.MouseEvent, sectionId: string) => {
-    e.stopPropagation(); // Prevenir selección múltiple encadenada por event bubbling
+    e.stopPropagation();
     setSelectedSectionKey(sectionId);
     setThemeMode('section');
+    setIsDirty(true);
     showToast.success(`Sección "${sectionId}" seleccionada para edición.`);
   };
 
-  const currentSectionSpec = sectionThemes[selectedSectionKey] || {};
+  const previewRadiusPx =
+    RADIUS_SCALE_OPTIONS.find(r => r.id === borderRadiusScale)?.previewPx || '20px';
+  const previewCardRadiusPx = borderRadiusScale === 'pill' ? '28px' : previewRadiusPx;
+  const previewBlur =
+    surfaceStyle === 'solid' ? '0px' : surfaceStyle === 'glass_deep' ? '24px' : '12px';
 
   return (
-    <div className="space-y-8 max-w-[1600px] mx-auto text-nature-white selection:bg-amber-honey/30">
-      
-      {/* Top Banner Header */}
-      <div className="amber-glass p-8 rounded-3xl border border-white/10 relative overflow-hidden shadow-glow">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative z-10">
+    <div className="space-y-6 max-w-[1600px] mx-auto text-nature-white selection:bg-amber-honey/30">
+      {/* Studio Top Bar */}
+      <div className="amber-glass p-6 md:p-8 border border-white/10 relative overflow-hidden shadow-glow">
+        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-5">
           <div>
-            <span className="text-[10px] text-amber-honey uppercase tracking-widest font-black flex items-center gap-2 mb-2">
+            <span className="text-[10px] text-amber-honey uppercase tracking-widest font-black flex items-center gap-2 mb-1.5">
               <Paintbrush size={14} className="text-amber-honey" />
-              Editor de Temas & Inspector Visual Granular (Canvas Live Inspector)
+              Estudio Visual de Marca y Apariencia (PaaS Design Tokens)
             </span>
-            <h2 className="text-3xl lg:text-4xl font-black text-white uppercase italic tracking-tighter">
-              Personalización Visual <span className="text-amber-honey">Contextual</span>
+            <h2 className="text-2xl md:text-3xl font-black text-white uppercase italic tracking-tight">
+              Tema & Apariencia <span className="text-amber-honey">Global</span>
             </h2>
-            <p className="text-white/60 text-xs font-medium max-w-2xl mt-1">
-              Selecciona la página y haz clic directamente sobre las secciones en el Canvas Interactivo para personalizar colores, bordes y tipografías en tiempo real.
+            <p className="text-white/60 text-xs max-w-2xl mt-1">
+              Configura la identidad visual de Ms Ambar en tiempo real. Al publicar, los tokens CSS se propagan a la Landing, Contacto, Galería, Música, Blog y Dashboard sin parpadeos.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Indicador Visual de Sincronización & Debounce State */}
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#0d110e] border border-white/20 text-xs font-mono">
-              {syncStatus === 'syncing' && (
-                <span className="flex items-center gap-1.5 text-amber-300">
-                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                  Sincronizando previa...
-                </span>
-              )}
-              {syncStatus === 'saving' && (
-                <span className="flex items-center gap-1.5 text-sky-300">
-                  <RefreshCw className="animate-spin" size={14} />
-                  Guardando en servidor...
-                </span>
-              )}
-              {syncStatus === 'saved' && (
-                <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-                  <Check size={14} />
-                  Cambios guardados
-                </span>
-              )}
-              {syncStatus === 'idle' && (
-                <span className="text-white/60 font-semibold">
-                  ✓ Previa lista
-                </span>
-              )}
+          <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
+            {/* Dirty / Published Status Badge */}
+            <div
+              className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                isDirty
+                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                  : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isDirty ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'
+                }`}
+              />
+              {isDirty ? 'Cambios sin guardar' : 'Publicado en todo el sitio'}
             </div>
 
-            <button
-              onClick={() => {
-                clearSectionOverrides();
-                setThemeMode('global');
-                showToast.success('Secciones reajustadas a la paleta global.');
-              }}
-              className="bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest text-[10px] px-4 py-3 rounded-2xl transition-all border border-white/10"
-            >
-              🧹 Limpiar Secciones
-            </button>
+            {isDirty && (
+              <button
+                type="button"
+                onClick={handleDiscard}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-white/80 flex items-center gap-1.5 transition-all"
+              >
+                <Undo2 size={14} />
+                Descartar Cambios
+              </button>
+            )}
 
             <button
-              onClick={() => {
-                resetThemeToDefaults();
-                showToast.success('Valores restablecidos a los por defecto.');
-              }}
-              className="bg-red-500/10 hover:bg-red-500/20 text-red-300 font-black uppercase tracking-widest text-[10px] px-4 py-3 rounded-2xl transition-all border border-red-500/20"
-            >
-              🔄 Restablecer Todo
-            </button>
-
-            <button
-              onClick={handleSave}
+              type="button"
+              onClick={handleResetToDefault}
               disabled={saving}
-              className="bg-amber-honey hover:bg-amber-honey/90 text-nature-night font-black uppercase tracking-widest text-xs px-6 py-3.5 rounded-2xl transition-all shadow-glow flex items-center gap-2 disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-bold text-red-200 flex items-center gap-1.5 transition-all disabled:opacity-50"
             >
-              {saving ? <RefreshCw className="animate-spin" size={16} /> : <Check size={16} />}
-              Guardar en Servidor
+              <RotateCcw size={14} />
+              Restaurar Tema por Defecto
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSaveAndPublish}
+              disabled={saving}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-amber-honey hover:bg-amber-honey/90 text-nature-night font-black uppercase tracking-wider text-xs flex items-center gap-2 shadow-glow transition-all disabled:opacity-50"
+            >
+              {saving ? <RefreshCw className="animate-spin" size={15} /> : <Check size={15} />}
+              Guardar y Publicar en Todo el Sitio
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Split View: Left Control Panel vs Right Visual Inspector Canvas */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* Left Column: Contextual Control Panel (5 Cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          
-          {/* Contextual Page & Mode Selection Card */}
-          <div className="amber-glass p-6 rounded-3xl border border-white/10 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
-                <Compass size={16} /> Selector Contextual de Página
-              </h3>
-              <span className="text-[9px] bg-white/5 text-white/50 px-2.5 py-1 rounded-full font-mono">
-                {selectedRoutePath}
-              </span>
+      {/* Main Split View */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Categorized PaaS Studio Controls */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* 1. Presets Ejecutivos (1-Click) */}
+          <div className="amber-glass p-5 border border-white/10 space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
+              <Sparkles size={15} /> Presets Ejecutivos (1-Click)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {EXECUTIVE_PRESETS.map(preset => {
+                const active = presetName === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyExecutivePreset(preset)}
+                    className={`min-h-[44px] p-3 rounded-xl border text-left transition-all flex items-center gap-3 ${
+                      active
+                        ? 'border-amber-honey bg-amber-honey/15 shadow-glow'
+                        : 'border-white/10 bg-[#0d110e] hover:border-white/30'
+                    }`}
+                  >
+                    <div className="flex -space-x-1.5 shrink-0">
+                      <span
+                        className="w-5 h-5 rounded-full border border-white/20"
+                        style={{ backgroundColor: preset.bgPrimary }}
+                      />
+                      <span
+                        className="w-5 h-5 rounded-full border border-white/20"
+                        style={{ backgroundColor: preset.accentPrimary }}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white truncate">{preset.name}</div>
+                      <div className="text-[10px] text-white/55 truncate">{preset.tagline}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2. Paleta de Colores & WCAG Contrast Guard */}
+          <div className="amber-glass p-5 border border-white/10 space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
+              <Sliders size={15} /> Paleta de Colores & Contraste WCAG
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                { label: 'Fondo Principal', val: bgPrimary, set: setBgPrimary },
+                { label: 'Superficie Tarjetas', val: bgSurface, set: setBgSurface },
+                { label: 'Acento Primario', val: accentPrimary, set: setAccentPrimary },
+                { label: 'Acento Secundario', val: accentSecondary, set: setAccentSecondary },
+                { label: 'Texto Principal', val: textPrimary, set: setTextPrimary },
+                { label: 'Texto Secundario', val: textMuted, set: setTextMuted },
+              ].map(item => (
+                <div key={item.label} className="space-y-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70">
+                    {item.label}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={isValidHexColor(item.val) ? item.val : '#000000'}
+                      onChange={e => {
+                        item.set(e.target.value.toUpperCase());
+                        setPresetName('custom');
+                        markDirty();
+                      }}
+                      className="w-10 h-10 rounded-lg bg-transparent border-0 cursor-pointer shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={item.val}
+                      onChange={e => {
+                        item.set(e.target.value);
+                        setPresetName('custom');
+                        markDirty();
+                      }}
+                      className="min-h-[44px] bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-mono text-white w-full focus:border-amber-honey focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
 
-            {/* Route Dropdown */}
+            <div className="space-y-2 pt-2 border-t border-white/10">
+              <span className="block text-[10px] font-black uppercase tracking-wider text-white/60">
+                Auditoría Automática WCAG AA/AAA
+              </span>
+              <ContrastBadge label="Texto Principal vs Fondo" fg={textPrimary} bg={bgPrimary} />
+              <ContrastBadge label="Texto Principal vs Tarjetas" fg={textPrimary} bg={bgSurface} />
+              <ContrastBadge label="Acento vs Fondo Principal" fg={accentPrimary} bg={bgPrimary} />
+            </div>
+          </div>
+
+          {/* 3. Tipografía, Geometría y Superficies */}
+          <div className="amber-glass p-5 border border-white/10 space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
+              <Type size={15} /> Tipografía, Geometría y Superficies
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5">
+                  Tipografía Títulos
+                </label>
+                <select
+                  value={fontHeading}
+                  onChange={e => {
+                    setFontHeading(e.target.value);
+                    markDirty();
+                  }}
+                  className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-bold text-white focus:border-amber-honey focus:outline-none"
+                >
+                  {FONT_HEADING_OPTIONS.map(f => (
+                    <option key={f.id} value={f.id}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5">
+                  Tipografía Cuerpo
+                </label>
+                <select
+                  value={fontBody}
+                  onChange={e => {
+                    setFontBody(e.target.value);
+                    markDirty();
+                  }}
+                  className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-bold text-white focus:border-amber-honey focus:outline-none"
+                >
+                  {FONT_BODY_OPTIONS.map(f => (
+                    <option key={f.id} value={f.id}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div>
-              <label htmlFor="page-active-select" className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5">
+                Radio de Bordes
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {RADIUS_SCALE_OPTIONS.map(opt => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setBorderRadiusScale(opt.id);
+                      markDirty();
+                    }}
+                    className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-all ${
+                      borderRadiusScale === opt.id
+                        ? 'bg-amber-honey text-black border-amber-honey'
+                        : 'bg-[#0d110e] text-white/80 border-white/15 hover:border-white/35'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5">
+                  Estilo de Superficie
+                </label>
+                <select
+                  value={surfaceStyle}
+                  onChange={e => {
+                    setSurfaceStyle(e.target.value as SurfaceStyle);
+                    markDirty();
+                  }}
+                  className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-bold text-white focus:border-amber-honey focus:outline-none"
+                >
+                  {SURFACE_STYLE_OPTIONS.map(s => (
+                    <option key={s.id} value={s.id}>
+                      {s.label} — {s.desc}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5">
+                  Estilo de Botones
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {BUTTON_VARIANT_OPTIONS.map(b => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setButtonVariant(b.id);
+                        markDirty();
+                      }}
+                      className={`min-h-[44px] px-2 rounded-xl border text-[11px] font-bold transition-all ${
+                        buttonVariant === b.id
+                          ? 'bg-amber-honey text-black border-amber-honey'
+                          : 'bg-[#0d110e] text-white/80 border-white/15'
+                      }`}
+                    >
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Identidad Visual */}
+          <div className="amber-glass p-5 border border-white/10 space-y-3">
+            <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
+              <ImageIcon size={15} /> Identidad Visual (Logo & Favicon)
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1">
+                  URL del Logo (HTTPS o ruta /...)
+                </label>
+                <input
+                  type="text"
+                  value={logoUrl}
+                  onChange={e => {
+                    setLogoUrl(e.target.value);
+                    markDirty();
+                  }}
+                  placeholder="/logos/ms_ambar_logo_b.png"
+                  className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-mono text-white focus:border-amber-honey focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1">
+                  URL del Favicon (HTTPS o ruta /...)
+                </label>
+                <input
+                  type="text"
+                  value={faviconUrl}
+                  onChange={e => {
+                    setFaviconUrl(e.target.value);
+                    markDirty();
+                  }}
+                  placeholder="/favicon.ico"
+                  className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-mono text-white focus:border-amber-honey focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 5. Selector Contextual de Página & Sección */}
+          <div className="amber-glass p-5 border border-white/10 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
+                <Compass size={15} /> Selector Contextual de Página
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  clearSectionOverrides();
+                  setSectionThemes({});
+                  setThemeMode('global');
+                  markDirty();
+                  showToast.success('Secciones reajustadas a la paleta global.');
+                }}
+                className="text-[10px] text-white/60 hover:text-amber-honey font-bold"
+              >
+                Limpiar Secciones
+              </button>
+            </div>
+
+            <div>
+              <label htmlFor="page-active-select" className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-1.5">
                 Página Activa a Editar:
               </label>
               <select
                 id="page-active-select"
                 value={selectedRoutePath}
-                onChange={(e) => {
+                onChange={e => {
                   const newPath = e.target.value;
                   setSelectedRoutePath(newPath);
-                  // Auto-select first section of new route
                   const r = PAGE_ROUTES.find(p => p.path === newPath);
-                  if (r && r.sections.length > 0) {
-                    setSelectedSectionKey(r.sections[0].id);
-                  }
+                  if (r && r.sections.length > 0) setSelectedSectionKey(r.sections[0].id);
                 }}
-                className="w-full bg-[#0d110e] border border-white/20 rounded-2xl px-4 py-3 text-xs font-bold text-white focus:border-amber-honey focus:outline-none focus:ring-1 focus:ring-amber-honey"
+                className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-bold text-white focus:border-amber-honey focus:outline-none"
               >
                 {PAGE_ROUTES.map(route => (
-                  <option key={route.path} value={route.path} className="bg-[#0d110e] text-white py-1">
+                  <option key={route.path} value={route.path}>
                     {route.name} ({route.path})
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Reusable Mode Selector Toggle */}
-            <ThemeModeSelector themeMode={themeMode} onChange={setThemeMode} />
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setThemeMode('global');
+                  markDirty();
+                }}
+                className={`min-h-[44px] rounded-xl text-[10px] font-black uppercase tracking-wider border ${
+                  themeMode === 'global'
+                    ? 'bg-amber-honey text-black border-amber-honey'
+                    : 'bg-[#0d110e] text-white/70 border-white/15'
+                }`}
+              >
+                Paleta Global
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setThemeMode('section');
+                  markDirty();
+                }}
+                className={`min-h-[44px] rounded-xl text-[10px] font-black uppercase tracking-wider border ${
+                  themeMode === 'section'
+                    ? 'bg-amber-honey text-black border-amber-honey'
+                    : 'bg-[#0d110e] text-white/70 border-white/15'
+                }`}
+              >
+                Por Sección ({selectedSectionKey})
+              </button>
+            </div>
 
-            {/* Contextual Sections Buttons List */}
+            {themeMode === 'section' && (
+              <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="text-[10px] font-bold uppercase text-amber-honey">
+                  Override de sección: {selectedSectionKey}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={sectionThemes[selectedSectionKey]?.bg_color || bgSurface}
+                    onChange={e => updateSectionProp(selectedSectionKey, 'bg_color', e.target.value)}
+                    className="w-8 h-8 rounded bg-transparent border-0 cursor-pointer"
+                  />
+                  <span className="text-xs text-white/70">Fondo de sección</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 6. Fondo de Partículas & Efectos */}
+          <div className="amber-glass p-5 border border-white/10 space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
+              <Shapes size={15} /> Fondo de Partículas & Efectos
+            </h3>
+
             <div>
-              <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-                Secciones de esta página:
+              <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-1.5">
+                Forma / Geometría de Partículas:
               </label>
-              <div className="space-y-2 max-h-[220px] overflow-y-auto custom-scroll pr-1">
-                {currentRouteSpec.sections.map((sec) => {
-                  const isSelected = selectedSectionKey === sec.id;
-                  const isHovered = hoveredSectionKey === sec.id;
-                  const hasCustom = !!sectionThemes[sec.id];
-
-                  return (
-                    <button
-                      key={sec.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSectionKey(sec.id);
-                        setThemeMode('section');
-                      }}
-                      onMouseEnter={() => setHoveredSectionKey(sec.id)}
-                      onMouseLeave={() => setHoveredSectionKey(null)}
-                      className={`w-full p-3 rounded-2xl border text-left transition-all flex items-center justify-between text-xs ${
-                        isSelected
-                          ? 'bg-amber-honey text-black border-amber-honey font-black shadow-glow'
-                          : isHovered
-                          ? 'bg-white/10 text-white border-amber-honey/50'
-                          : 'bg-[#0d110e] text-white/90 border-white/10 hover:border-white/30'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span>{sec.icon}</span>
-                        <span>{sec.label}</span>
-                      </div>
-                      {hasCustom && (
-                        <span className="w-2 h-2 rounded-full bg-emerald-400" title="Personalizado" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Granular Controls for Selected Section / Global */}
-          <div className="amber-glass p-6 rounded-3xl border border-white/10 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
-                <Sliders size={16} /> Controles: {themeMode === 'section' ? selectedSectionKey : 'Global'}
-              </h3>
-              {themeMode === 'section' && (
-                <button
-                  onClick={() => {
-                    setSectionThemes(prev => {
-                      const copy = { ...prev };
-                      delete copy[selectedSectionKey];
-                      return copy;
-                    });
-                    showToast.success(`Ajustes de "${selectedSectionKey}" reajustados.`);
-                  }}
-                  className="text-[9px] text-red-400 hover:text-red-300 uppercase tracking-widest font-black"
-                >
-                  Restablecer Sección
-                </button>
-              )}
+              <select
+                value={particleShape}
+                onChange={e => {
+                  setParticleShape(e.target.value);
+                  markDirty();
+                }}
+                className="min-h-[44px] w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 text-xs font-bold text-white focus:border-amber-honey focus:outline-none"
+              >
+                {SHAPE_OPTIONS.map(shape => (
+                  <option key={shape.id} value={shape.id}>
+                    {shape.icon} {shape.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            {/* Section Specific Color Pickers */}
-            <div className="space-y-4">
-              {/* Primary / Section Bg */}
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-                  {themeMode === 'section' ? 'Fondo de Sección (Solid BG)' : 'Color Primario'}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[10px] font-black uppercase tracking-wider text-white/70">
+                  Densidad (Cantidad de Partículas):
                 </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="color"
-                    value={themeMode === 'section' ? (currentSectionSpec.bg_color || backgroundStart) : primaryColor}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'bg_color', e.target.value);
-                      else setPrimaryColor(e.target.value);
-                    }}
-                    className="w-10 h-10 rounded-xl bg-transparent border-0 cursor-pointer"
-                  />
-                  <input
-                    type="text"
-                    value={themeMode === 'section' ? (currentSectionSpec.bg_color || backgroundStart) : primaryColor}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'bg_color', e.target.value);
-                      else setPrimaryColor(e.target.value);
-                    }}
-                    className="bg-[#0d110e] border border-white/20 rounded-xl px-3 py-2 text-xs font-mono text-white w-full focus:border-amber-honey focus:outline-none focus:ring-1 focus:ring-amber-honey"
-                  />
-                </div>
+                <span className="text-xs font-mono font-bold text-amber-honey">{particleDensity} pts</span>
               </div>
-
-              {/* Text / Heading Color */}
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-                  Color de Título / Encabezado
-                </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="color"
-                    value={themeMode === 'section' ? (currentSectionSpec.heading_color || headingColor) : headingColor}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'heading_color', e.target.value);
-                      else setHeadingColor(e.target.value);
-                    }}
-                    className="w-10 h-10 rounded-xl bg-transparent border-0 cursor-pointer"
-                  />
-                  <input
-                    type="text"
-                    value={themeMode === 'section' ? (currentSectionSpec.heading_color || headingColor) : headingColor}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'heading_color', e.target.value);
-                      else setHeadingColor(e.target.value);
-                    }}
-                    className="bg-[#0d110e] border border-white/20 rounded-xl px-3 py-2 text-xs font-mono text-white w-full focus:border-amber-honey focus:outline-none focus:ring-1 focus:ring-amber-honey"
-                  />
-                </div>
-              </div>
-
-              {/* Estados Interactivos: Hover & Focus (WCAG AA) */}
-              <div className="pt-3 border-t border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-amber-honey flex items-center gap-1.5">
-                    <Sparkles size={12} /> Estados Hover & Focus (WCAG AA)
-                  </label>
-                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold">
-                    WCAG AA OK
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  {/* Botón Hover Bg */}
-                  <div>
-                    <label className="block text-[9px] font-bold text-white/60 mb-1">Botón Hover (Fondo):</label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={buttonHoverBg}
-                        onChange={(e) => setButtonHoverBg(e.target.value)}
-                        className="w-8 h-8 rounded-lg bg-transparent border-0 cursor-pointer"
-                      />
-                      <input
-                        type="text"
-                        value={buttonHoverBg}
-                        onChange={(e) => setButtonHoverBg(e.target.value)}
-                        className="bg-[#0d110e] border border-white/20 rounded-lg px-2 py-1 text-[11px] font-mono text-white w-full"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Botón Focus Ring */}
-                  <div>
-                    <label className="block text-[9px] font-bold text-white/60 mb-1">Botón Focus Ring:</label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={buttonFocusRing}
-                        onChange={(e) => setButtonFocusRing(e.target.value)}
-                        className="w-8 h-8 rounded-lg bg-transparent border-0 cursor-pointer"
-                      />
-                      <input
-                        type="text"
-                        value={buttonFocusRing}
-                        onChange={(e) => setButtonFocusRing(e.target.value)}
-                        className="bg-[#0d110e] border border-white/20 rounded-lg px-2 py-1 text-[11px] font-mono text-white w-full"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Card Hover Border */}
-                  <div>
-                    <label className="block text-[9px] font-bold text-white/60 mb-1">Tarjeta Hover Borde:</label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={cardHoverBorder}
-                        onChange={(e) => setCardHoverBorder(e.target.value)}
-                        className="w-8 h-8 rounded-lg bg-transparent border-0 cursor-pointer"
-                      />
-                      <input
-                        type="text"
-                        value={cardHoverBorder}
-                        onChange={(e) => setCardHoverBorder(e.target.value)}
-                        className="bg-[#0d110e] border border-white/20 rounded-lg px-2 py-1 text-[11px] font-mono text-white w-full"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Element Hover Color */}
-                  <div>
-                    <label className="block text-[9px] font-bold text-white/60 mb-1">Elemento Hover Color:</label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={elementHoverColor}
-                        onChange={(e) => setElementHoverColor(e.target.value)}
-                        className="w-8 h-8 rounded-lg bg-transparent border-0 cursor-pointer"
-                      />
-                      <input
-                        type="text"
-                        value={elementHoverColor}
-                        onChange={(e) => setElementHoverColor(e.target.value)}
-                        className="bg-[#0d110e] border border-white/20 rounded-lg px-2 py-1 text-[11px] font-mono text-white w-full"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Degradados CSS & Sombras Dinámicas */}
-              <div className="pt-3 border-t border-white/10 space-y-3">
-                <label className="block text-[10px] font-black uppercase tracking-wider text-amber-honey flex items-center gap-1.5">
-                  <Sparkles size={12} /> Degradados & Sombras Avanzadas
-                </label>
-
-                {/* Degradado CSS de Fondo */}
-                <div>
-                  <label className="block text-[9px] font-bold text-white/60 mb-1">
-                    {themeMode === 'section' ? 'Degradado CSS de Sección:' : 'Degradado CSS Global:'}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="linear-gradient(135deg, #080c0a 0%, #040605 100%)"
-                    value={themeMode === 'section' ? (currentSectionSpec.bg_gradient || backgroundGradient) : backgroundGradient}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'bg_gradient', e.target.value);
-                      else setBackgroundGradient(e.target.value);
-                    }}
-                    className="bg-[#0d110e] border border-white/20 rounded-xl px-3 py-2 text-xs font-mono text-white w-full focus:border-amber-honey focus:outline-none"
-                  />
-                  <div className="flex gap-2 mt-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = 'linear-gradient(135deg, #080c0a 0%, #16241c 100%)';
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'bg_gradient', val);
-                        else setBackgroundGradient(val);
-                      }}
-                      className="text-[9px] px-2 py-1 bg-white/5 hover:bg-white/10 rounded-lg text-white/70"
-                    >
-                      Preset Ámbar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = 'radial-gradient(circle at center, #102a28 0%, #040605 100%)';
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'bg_gradient', val);
-                        else setBackgroundGradient(val);
-                      }}
-                      className="text-[9px] px-2 py-1 bg-white/5 hover:bg-white/10 rounded-lg text-white/70"
-                    >
-                      Preset Esmeralda
-                    </button>
-                  </div>
-                </div>
-
-                {/* Sombra Dinámica (Box Shadow) */}
-                <div>
-                  <label className="block text-[9px] font-bold text-white/60 mb-1">
-                    {themeMode === 'section' ? 'Sombra / Elevación de Sección:' : 'Sombra / Resplandor Dinámico:'}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="0 20px 30px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(229, 169, 59, 0.2)"
-                    value={themeMode === 'section' ? (currentSectionSpec.card_box_shadow || cardBoxShadow) : cardBoxShadow}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'card_box_shadow', e.target.value);
-                      else setCardBoxShadow(e.target.value);
-                    }}
-                    className="bg-[#0d110e] border border-white/20 rounded-xl px-3 py-2 text-xs font-mono text-white w-full focus:border-amber-honey focus:outline-none"
-                  />
-                  <div className="flex gap-2 mt-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = '0 0 25px rgba(229, 169, 59, 0.35)';
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'card_box_shadow', val);
-                        else setCardBoxShadow(val);
-                      }}
-                      className="text-[9px] px-2 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 rounded-lg"
-                    >
-                      Glow Místico
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = '0 20px 25px -5px rgba(0, 0, 0, 0.7)';
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'card_box_shadow', val);
-                        else setCardBoxShadow(val);
-                      }}
-                      className="text-[9px] px-2 py-1 bg-white/5 hover:bg-white/10 text-white/70 rounded-lg"
-                    >
-                      Sombra Profunda
-                    </button>
-                  </div>
-                </div>
-
-                {/* Gestión de Bordes: Grosor, Opacidad y Estilo */}
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="block text-[9px] font-bold text-white/60 mb-1">Grosor Borde:</label>
-                    <select
-                      value={themeMode === 'section' ? (currentSectionSpec.border_width || borderWidth) : borderWidth}
-                      onChange={(e) => {
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'border_width', e.target.value);
-                        else setBorderWidth(e.target.value);
-                      }}
-                      className="w-full bg-[#0d110e] border border-white/20 rounded-lg px-2 py-1 text-[11px] font-mono text-white"
-                    >
-                      <option value="1px">1px (Fino)</option>
-                      <option value="2px">2px (Medio)</option>
-                      <option value="3px">3px (Grueso)</option>
-                      <option value="4px">4px (Bold)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[9px] font-bold text-white/60 mb-1">Opacidad Borde:</label>
-                    <select
-                      value={String(themeMode === 'section' ? (currentSectionSpec.border_opacity ?? borderOpacity) : borderOpacity)}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'border_opacity', v);
-                        else setBorderOpacity(v);
-                      }}
-                      className="w-full bg-[#0d110e] border border-white/20 rounded-lg px-2 py-1 text-[11px] font-mono text-white"
-                    >
-                      <option value="0.1">10% (Sutil)</option>
-                      <option value="0.25">25% (Estándar)</option>
-                      <option value="0.5">50% (Intenso)</option>
-                      <option value="1">100% (Opaco)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[9px] font-bold text-white/60 mb-1">Estilo Borde:</label>
-                    <select
-                      value={themeMode === 'section' ? (currentSectionSpec.border_style_preset || borderStylePreset) : borderStylePreset}
-                      onChange={(e) => {
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'border_style_preset', e.target.value);
-                        else setBorderStylePreset(e.target.value);
-                      }}
-                      className="w-full bg-[#0d110e] border border-white/20 rounded-lg px-2 py-1 text-[11px] font-mono text-white"
-                    >
-                      <option value="solid">Línea Solid</option>
-                      <option value="glass">Glass / Cristal</option>
-                      <option value="dashed">Punteado / Dashed</option>
-                      <option value="dotted">Puntos / Dotted</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Card Style and Typography */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-                    Bordes / Redondeo:
-                  </label>
-                  <select
-                    value={cardStyle}
-                    onChange={(e) => setCardStyle(e.target.value)}
-                    className="w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 py-2 text-xs font-bold text-white focus:border-amber-honey focus:outline-none focus:ring-1 focus:ring-amber-honey"
-                  >
-                    {CARD_STYLE_OPTIONS.map(c => (
-                      <option key={c.id} value={c.id} className="bg-[#0d110e] text-white py-1">{c.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-                    Fuente Tipográfica:
-                  </label>
-                  <select
-                    value={fontPreset}
-                    onChange={(e) => setFontPreset(e.target.value)}
-                    className="w-full bg-[#0d110e] border border-white/20 rounded-xl px-3 py-2 text-xs font-bold text-white focus:border-amber-honey focus:outline-none focus:ring-1 focus:ring-amber-honey"
-                  >
-                    {FONT_PRESET_OPTIONS.map(f => (
-                      <option key={f.id} value={f.id} className="bg-[#0d110e] text-white py-1">{f.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Preset Palettes Quick Row */}
-              <div className="pt-3 border-t border-white/10">
-                <span className="block text-[9px] font-black uppercase text-amber-honey tracking-widest mb-2">
-                  Paletas Rápidas (1-Click):
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {COLOR_PRESETS.map(p => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => applyPreset(p)}
-                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2 text-left"
-                    >
-                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: p.primary }} />
-                      <span className="text-[9px] font-bold truncate text-white/80">{p.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Dedicated Particle System & Visual Effects Card */}
-          <div className="amber-glass p-6 rounded-3xl border border-white/10 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h3 className="text-xs font-black uppercase tracking-widest text-amber-honey flex items-center gap-2">
-                <Sparkles size={16} /> Fondo de Partículas & Efectos
-              </h3>
-              <span className="text-[9px] bg-amber-500/10 text-amber-300 px-2 py-0.5 rounded-full font-mono">
-                Canvas 60 FPS
-              </span>
+              <input
+                type="range"
+                min="10"
+                max="200"
+                step="5"
+                value={particleDensity}
+                onChange={e => {
+                  setParticleDensity(parseInt(e.target.value, 10));
+                  markDirty();
+                }}
+                className="w-full accent-amber-honey cursor-pointer h-2 bg-white/10 rounded-lg"
+              />
             </div>
 
-            <div className="space-y-4">
-              {/* Particle Shape Dropdown */}
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-                  Forma / Geometría de Partículas:
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[10px] font-black uppercase tracking-wider text-white/70">
+                  Velocidad de Movimiento:
                 </label>
-                <select
-                  value={themeMode === 'section' ? (currentSectionSpec.particle_shape || particleShape) : particleShape}
-                  onChange={(e) => {
-                    if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_shape', e.target.value);
-                    else setParticleShape(e.target.value);
-                  }}
-                  className="w-full bg-[#0d110e] border border-white/20 rounded-2xl px-4 py-3 text-xs font-bold text-white focus:border-amber-honey focus:outline-none focus:ring-1 focus:ring-amber-honey"
-                >
-                  {SHAPE_OPTIONS.map(shape => (
-                    <option key={shape.id} value={shape.id} className="bg-[#0d110e] text-white py-1">
-                      {shape.icon} {shape.label}
-                    </option>
-                  ))}
-                </select>
+                <span className="text-xs font-mono font-bold text-amber-honey">{particleSpeed.toFixed(1)}x</span>
               </div>
-
-              {/* Particle Density Slider */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-white/70">
-                    Densidad (Cantidad de Partículas):
-                  </label>
-                  <span className="text-xs font-mono font-bold text-amber-honey bg-white/5 px-2 py-0.5 rounded-lg border border-white/10">
-                    {themeMode === 'section' ? (currentSectionSpec.particle_density ?? particleDensity) : particleDensity} pts
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="10"
-                  max="200"
-                  step="5"
-                  value={themeMode === 'section' ? (currentSectionSpec.particle_density ?? particleDensity) : particleDensity}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10);
-                    if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_density', val);
-                    else setParticleDensity(val);
-                  }}
-                  className="w-full accent-amber-honey cursor-pointer h-2 bg-white/10 rounded-lg"
-                />
-              </div>
-
-              {/* Particle Speed Slider */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-white/70">
-                    Velocidad de Movimiento:
-                  </label>
-                  <span className="text-xs font-mono font-bold text-amber-honey bg-white/5 px-2 py-0.5 rounded-lg border border-white/10">
-                    {(themeMode === 'section' ? (currentSectionSpec.particle_speed ?? particleSpeed) : particleSpeed).toFixed(1)}x
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0.1"
-                  max="3.0"
-                  step="0.1"
-                  value={themeMode === 'section' ? (currentSectionSpec.particle_speed ?? particleSpeed) : particleSpeed}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_speed', val);
-                    else setParticleSpeed(val);
-                  }}
-                  className="w-full accent-amber-honey cursor-pointer h-2 bg-white/10 rounded-lg"
-                />
-              </div>
-
-              {/* Particle Custom Color Picker */}
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-                  Color Personalizado de Partículas:
-                </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="color"
-                    value={particleColor || primaryColor}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_color', e.target.value);
-                      else setParticleColor(e.target.value);
-                    }}
-                    className="w-10 h-10 rounded-xl bg-transparent border-0 cursor-pointer"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Auto (Usar color primario)"
-                    value={particleColor}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_color', e.target.value);
-                      else setParticleColor(e.target.value);
-                    }}
-                    className="bg-[#0d110e] border border-white/20 rounded-xl px-3 py-2 text-xs font-mono text-white w-full focus:border-amber-honey focus:outline-none"
-                  />
-                  {particleColor && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_color', '');
-                        else setParticleColor('');
-                      }}
-                      className="text-[9px] px-2 py-2 bg-white/10 hover:bg-white/20 text-white/70 rounded-xl uppercase font-bold"
-                    >
-                      Auto
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Particle Custom Shadow / Glow Picker */}
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2">
-                  Sombra / Resplandor de Partículas:
-                </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="color"
-                    value={(themeMode === 'section' ? (currentSectionSpec.particle_shadow || particleShadow) : particleShadow) || particleColor || primaryColor}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_shadow', e.target.value);
-                      else setParticleShadow(e.target.value);
-                    }}
-                    className="w-10 h-10 rounded-xl bg-transparent border-0 cursor-pointer"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Sin sombra (Vacío)"
-                    value={themeMode === 'section' ? (currentSectionSpec.particle_shadow || particleShadow) : particleShadow}
-                    onChange={(e) => {
-                      if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_shadow', e.target.value);
-                      else setParticleShadow(e.target.value);
-                    }}
-                    className="bg-[#0d110e] border border-white/20 rounded-xl px-3 py-2 text-xs font-mono text-white w-full focus:border-amber-honey focus:outline-none"
-                  />
-                  {(themeMode === 'section' ? currentSectionSpec.particle_shadow : particleShadow) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (themeMode === 'section') updateSectionProp(selectedSectionKey, 'particle_shadow', '');
-                        else setParticleShadow('');
-                      }}
-                      className="text-[9px] px-2 py-2 bg-white/10 hover:bg-white/20 text-white/70 rounded-xl uppercase font-bold"
-                    >
-                      Limpiar
-                    </button>
-                  )}
-                </div>
-              </div>
+              <input
+                type="range"
+                min="0.1"
+                max="3.0"
+                step="0.1"
+                value={particleSpeed}
+                onChange={e => {
+                  setParticleSpeed(parseFloat(e.target.value));
+                  markDirty();
+                }}
+                className="w-full accent-amber-honey cursor-pointer h-2 bg-white/10 rounded-lg"
+              />
             </div>
           </div>
         </div>
 
-        {/* Right Column: Visual Inspector Live Canvas Simulation (7 Cols) */}
-        <div className="lg:col-span-7 space-y-4 sticky top-24">
-          <div className="flex items-center justify-between px-2">
+        {/* Right Column: Interactive Live Split Preview */}
+        <div className="lg:col-span-7 space-y-4 lg:sticky lg:top-24">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
             <div className="flex items-center gap-2">
-              <Eye className="text-amber-honey animate-pulse" size={18} />
+              <Eye className="text-amber-honey" size={18} />
               <h3 className="text-xs font-black uppercase tracking-widest text-white">
-                Live Preview Canvas (Visual Inspector)
+                Vista Previa en Vivo (&lt;16ms)
               </h3>
             </div>
-            <span className="text-[9px] text-white/40 font-mono">
-              Haz clic en cualquier sección para inspeccionar y editar
-            </span>
+
+            <div className="flex items-center gap-1.5 bg-[#0d110e] p-1 rounded-xl border border-white/15">
+              <button
+                type="button"
+                onClick={() => setPreviewMode('landing')}
+                className={`min-h-[38px] px-3 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                  previewMode === 'landing' ? 'bg-amber-honey text-black' : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <Monitor size={13} /> Landing
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewMode('inner')}
+                className={`min-h-[38px] px-3 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                  previewMode === 'inner' ? 'bg-amber-honey text-black' : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <FileText size={13} /> Páginas Internas
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewMode('mobile')}
+                className={`min-h-[38px] px-3 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                  previewMode === 'mobile' ? 'bg-amber-honey text-black' : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <Smartphone size={13} /> Móvil 390px
+              </button>
+            </div>
           </div>
 
-          {/* Interactive Simulated Page Canvas Box */}
-          <div className="amber-glass rounded-[2.5rem] border border-white/15 overflow-hidden shadow-2xl p-6 relative bg-black/90 min-h-[550px] flex flex-col justify-between">
-            
-            {/* Header Simulation Bar */}
-            <div 
-              onClick={(e) => handleVisualInspectorSelect(e, 'navbar')}
-              onMouseEnter={() => setHoveredSectionKey('navbar')}
-              onMouseLeave={() => setHoveredSectionKey(null)}
-              className={`p-4 rounded-2xl border transition-all duration-300 relative cursor-pointer mb-6 ${
-                selectedSectionKey === 'navbar'
-                  ? 'border-amber-honey bg-amber-honey/10 shadow-glow'
-                  : hoveredSectionKey === 'navbar'
-                  ? 'border-amber-honey/60 bg-white/5'
-                  : 'border-white/10 bg-nature-night/50'
-              }`}
+          {/* Live Preview Frame */}
+          <div
+            className={`mx-auto transition-all duration-300 border border-white/15 overflow-hidden shadow-2xl ${
+              previewMode === 'mobile' ? 'max-w-[390px] rounded-[2.5rem]' : 'w-full rounded-3xl'
+            }`}
+            style={{
+              backgroundColor: bgPrimary,
+              color: textPrimary,
+              fontFamily:
+                fontBody === 'inter'
+                  ? "'Inter', sans-serif"
+                  : fontBody === 'dm-sans'
+                  ? "'DM Sans', sans-serif"
+                  : fontBody === 'plus-jakarta'
+                  ? "'Plus Jakarta Sans', sans-serif"
+                  : "'Outfit', sans-serif",
+            }}
+          >
+            {/* Preview Navbar */}
+            <div
+              onClick={e => handleVisualInspectorSelect(e, 'navbar')}
+              style={{
+                backgroundColor: bgSurface,
+                backdropFilter: `blur(${previewBlur})`,
+                borderColor: `${accentPrimary}33`,
+              }}
+              className="px-5 py-4 border-b flex items-center justify-between cursor-pointer"
             >
-              {(selectedSectionKey === 'navbar' || hoveredSectionKey === 'navbar') && (
-                <div className="absolute -top-3 left-4 bg-amber-honey text-nature-night px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest z-10">
-                  Editar: Navbar (Header Global)
-                </div>
-              )}
-              <div className="flex items-center justify-between">
-                <span className="font-black text-sm italic tracking-tighter text-amber-honey">MS AMBAR</span>
-                <div className="flex gap-4 text-[10px] uppercase font-bold text-white/60">
-                  <span>Inicio</span>
-                  <span>Galería</span>
-                  <span>Boletos</span>
-                </div>
+              <div className="flex items-center gap-2.5">
+                {logoUrl && isSafeAssetUrl(logoUrl) ? (
+                  <img src={logoUrl} alt="Logo Preview" className="h-6 w-auto object-contain" />
+                ) : (
+                  <span className="font-black text-sm tracking-tight" style={{ color: accentPrimary }}>
+                    MS AMBAR
+                  </span>
+                )}
               </div>
-            </div>
-
-            {/* Dynamic Body Sections depending on selected route */}
-            <div className="space-y-6 flex-1 flex flex-col justify-center">
-              
-              {/* Dynamic Live Preview Canvas for all registered Page Sections */}
-              {currentRouteSpec.sections
-                .filter(sec => sec.id !== 'navbar' && sec.id !== 'footer')
-                .map((sec) => {
-                  const secSpec = sectionThemes[sec.id] || {};
-                  const isSelected = selectedSectionKey === sec.id;
-                  const isHovered = hoveredSectionKey === sec.id;
-                  const secBg = secSpec.bg_color || secSpec.card_bg || 'transparent';
-                  const secGradient = secSpec.bg_gradient || '';
-                  const secHeading = secSpec.heading_color || headingColor;
-                  const secText = secSpec.text_color || textColor;
-                  const secBtnBg = secSpec.button_bg || buttonBg;
-                  const secBtnText = secSpec.button_text || buttonText;
-
-                  return (
-                    <div
-                      key={sec.id}
-                      onClick={(e) => handleVisualInspectorSelect(e, sec.id)}
-                      onMouseEnter={() => setHoveredSectionKey(sec.id)}
-                      onMouseLeave={() => setHoveredSectionKey(null)}
-                      style={{
-                        backgroundColor: secBg !== 'transparent' ? secBg : undefined,
-                        backgroundImage: secGradient || undefined,
-                        boxShadow: secSpec.card_box_shadow || undefined,
-                      }}
-                      className={`p-6 rounded-3xl border transition-all duration-300 relative cursor-pointer ${
-                        isSelected
-                          ? 'border-amber-honey bg-amber-honey/10 shadow-glow ring-2 ring-amber-honey/40'
-                          : isHovered
-                          ? 'border-amber-honey/60 bg-white/5'
-                          : 'border-white/10 bg-[#0c0f0d]/60 backdrop-blur-md'
-                      }`}
-                    >
-                      {(isSelected || isHovered) && (
-                        <div className="absolute -top-3 left-4 bg-amber-honey text-black px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest z-10 shadow-md">
-                          Editar: {sec.label}
-                        </div>
-                      )}
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-base">{sec.icon}</span>
-                        <h3
-                          style={{ color: getAccessibleTextColor(secBg !== 'transparent' ? secBg : backgroundStart, secHeading) }}
-                          className="text-sm font-black uppercase tracking-wider font-serif"
-                        >
-                          {sec.label}
-                        </h3>
-                      </div>
-
-                      <p
-                        style={{ color: getAccessibleTextColor(secBg !== 'transparent' ? secBg : backgroundStart, secText) }}
-                        className="text-xs max-w-sm mb-4 opacity-80"
-                      >
-                        Simulación de sección <span className="font-mono text-amber-honey font-bold">{sec.id}</span> en {currentRouteSpec.name}.
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <button
-                          style={{ backgroundColor: secBtnBg, color: secBtnText }}
-                          className="px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest transition-transform hover:scale-105 shadow-sm"
-                        >
-                          Acción {sec.label.split(' ')[0]}
-                        </button>
-                        <div className="text-[9px] opacity-60 font-mono" style={{ color: getAccessibleTextColor(secBg !== 'transparent' ? secBg : backgroundStart, secText) }}>
-                          [data-section-key="{sec.id}"]
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-
-            {/* Footer Simulation Bar */}
-            <div 
-              onClick={(e) => handleVisualInspectorSelect(e, 'footer')}
-              onMouseEnter={() => setHoveredSectionKey('footer')}
-              onMouseLeave={() => setHoveredSectionKey(null)}
-              className={`p-4 rounded-2xl border transition-all duration-300 relative cursor-pointer mt-6 text-center ${
-                selectedSectionKey === 'footer'
-                  ? 'border-amber-honey bg-amber-honey/10 shadow-glow'
-                  : hoveredSectionKey === 'footer'
-                  ? 'border-amber-honey/60 bg-white/5'
-                  : 'border-white/10 bg-nature-night/50'
-              }`}
-            >
-              {(selectedSectionKey === 'footer' || hoveredSectionKey === 'footer') && (
-                <div className="absolute -top-3 left-4 bg-amber-honey text-nature-night px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest z-10">
-                  Editar: Footer (Pie de Página)
+              {previewMode !== 'mobile' && (
+                <div className="flex gap-4 text-[11px] font-bold" style={{ color: textMuted }}>
+                  <span>Inicio</span>
+                  <span>Accesos</span>
+                  <span>Galería</span>
+                  <span>Contacto</span>
                 </div>
               )}
-              <span className="text-[9px] uppercase tracking-widest text-white/40 font-bold">
+            </div>
+
+            {/* Preview Content */}
+            <div className="p-5 md:p-6 space-y-5 max-h-[640px] overflow-y-auto custom-scroll">
+              {previewMode === 'inner' ? (
+                <div className="space-y-4">
+                  <div
+                    style={{
+                      backgroundColor: bgSurface,
+                      borderRadius: previewCardRadiusPx,
+                      backdropFilter: `blur(${previewBlur})`,
+                      borderColor: `${accentPrimary}30`,
+                    }}
+                    className="p-6 border space-y-3"
+                  >
+                    <span
+                      className="text-[10px] font-black uppercase tracking-widest"
+                      style={{ color: accentSecondary }}
+                    >
+                      Ruta interna: {currentRouteSpec.path}
+                    </span>
+                    <h4
+                      className="text-2xl font-black"
+                      style={{
+                        color: accentPrimary,
+                        fontFamily:
+                          fontHeading === 'cinzel'
+                            ? "'Cinzel', serif"
+                            : fontHeading === 'syne'
+                            ? "'Syne', sans-serif"
+                            : fontHeading === 'outfit'
+                            ? "'Outfit', sans-serif"
+                            : "'Cormorant Garamond', serif",
+                      }}
+                    >
+                      {currentRouteSpec.name}
+                    </h4>
+                    <p className="text-xs leading-relaxed" style={{ color: textMuted }}>
+                      Así heredan todas las rutas internas (`/contacto`, `/galeria`, `/musica`, `/blog`, `/comprar-boletos`) los tokens de superficie, tipografía y contraste.
+                    </p>
+                    <button
+                      type="button"
+                      style={{
+                        borderRadius: previewRadiusPx,
+                        background:
+                          buttonVariant === 'gradient'
+                            ? `linear-gradient(135deg, ${accentPrimary}, ${accentSecondary})`
+                            : buttonVariant === 'outline'
+                            ? 'transparent'
+                            : accentPrimary,
+                        color:
+                          buttonVariant === 'outline'
+                            ? accentPrimary
+                            : getAccessibleTextColor(accentPrimary, bgPrimary),
+                        border:
+                          buttonVariant === 'outline' ? `1.5px solid ${accentPrimary}` : 'none',
+                      }}
+                      className="px-5 py-2.5 text-xs font-black uppercase tracking-wider"
+                    >
+                      Explorar Sección
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {currentRouteSpec.sections
+                    .filter(sec => sec.id !== 'navbar' && sec.id !== 'footer')
+                    .map(sec => {
+                      const secSpec = sectionThemes[sec.id] || {};
+                      const isSelected = selectedSectionKey === sec.id;
+                      const isHovered = hoveredSectionKey === sec.id;
+                      const cardBgResolved = secSpec.bg_color || bgSurface;
+
+                      return (
+                        <div
+                          key={sec.id}
+                          onClick={e => handleVisualInspectorSelect(e, sec.id)}
+                          onMouseEnter={() => setHoveredSectionKey(sec.id)}
+                          onMouseLeave={() => setHoveredSectionKey(null)}
+                          style={{
+                            backgroundColor: cardBgResolved,
+                            borderRadius: previewCardRadiusPx,
+                            backdropFilter: `blur(${previewBlur})`,
+                            borderColor: isSelected || isHovered ? accentPrimary : `${accentPrimary}2E`,
+                          }}
+                          className="p-5 border transition-all relative cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <span>{sec.icon}</span>
+                            <h4
+                              className="text-base font-black"
+                              style={{
+                                color: accentPrimary,
+                                fontFamily:
+                                  fontHeading === 'cinzel'
+                                    ? "'Cinzel', serif"
+                                    : fontHeading === 'syne'
+                                    ? "'Syne', sans-serif"
+                                    : fontHeading === 'outfit'
+                                    ? "'Outfit', sans-serif"
+                                    : "'Cormorant Garamond', serif",
+                              }}
+                            >
+                              {sec.label}
+                            </h4>
+                          </div>
+                          <p className="text-xs mb-3" style={{ color: textMuted }}>
+                            Sección <span className="font-mono">{sec.id}</span> • {currentRouteSpec.name}
+                          </p>
+                          <button
+                            type="button"
+                            style={{
+                              borderRadius: previewRadiusPx,
+                              background:
+                                buttonVariant === 'gradient'
+                                  ? `linear-gradient(135deg, ${accentPrimary}, ${accentSecondary})`
+                                  : buttonVariant === 'outline'
+                                  ? 'transparent'
+                                  : accentPrimary,
+                              color:
+                                buttonVariant === 'outline'
+                                  ? accentPrimary
+                                  : getAccessibleTextColor(accentPrimary, bgPrimary),
+                              border:
+                                buttonVariant === 'outline' ? `1.5px solid ${accentPrimary}` : 'none',
+                            }}
+                            className="px-4 py-2 text-[11px] font-black uppercase tracking-wider"
+                          >
+                            Acción {sec.label.split(' ')[0]}
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+
+              {/* Preview Footer */}
+              <div
+                onClick={e => handleVisualInspectorSelect(e, 'footer')}
+                style={{
+                  backgroundColor: bgSurface,
+                  borderRadius: previewCardRadiusPx,
+                  borderColor: `${accentPrimary}26`,
+                  color: textMuted,
+                }}
+                className="p-4 border text-center text-[10px] uppercase tracking-widest font-bold cursor-pointer"
+              >
                 © 2026 Ms Ambar • Todos los derechos reservados
-              </span>
+              </div>
             </div>
           </div>
         </div>

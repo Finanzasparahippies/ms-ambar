@@ -374,6 +374,40 @@ FONT_PRESET_CHOICES = [
     ('syne', 'Syne (Vanguardista & Artístico)'),
 ]
 
+FONT_BODY_CHOICES = [
+    ('outfit', 'Outfit (Moderno & Limpio)'),
+    ('inter', 'Inter (UI Precisa)'),
+    ('dm-sans', 'DM Sans (Editorial Geométrico)'),
+    ('plus-jakarta', 'Plus Jakarta Sans (Contemporáneo)'),
+]
+
+THEME_PRESET_CHOICES = [
+    ('ambar-imperial', 'Ámbar Imperial'),
+    ('obsidian-nocturno', 'Obsidian Nocturno'),
+    ('marfil-editorial', 'Marfil Editorial'),
+    ('bronce-grafito', 'Bronce & Grafito'),
+    ('custom', 'Personalizado'),
+]
+
+BORDER_RADIUS_SCALE_CHOICES = [
+    ('sharp', 'Agudo (4px)'),
+    ('modern', 'Moderno (12px)'),
+    ('soft', 'Suave (20px)'),
+    ('pill', 'Pill (9999px)'),
+]
+
+SURFACE_STYLE_CHOICES = [
+    ('solid', 'Sólido'),
+    ('glass_subtle', 'Glass Sutil'),
+    ('glass_deep', 'Glass Profundo'),
+]
+
+BUTTON_VARIANT_CHOICES = [
+    ('solid', 'Sólido'),
+    ('gradient', 'Degradado'),
+    ('outline', 'Contorno'),
+]
+
 
 def sanitize_event_media_path(instance, filename, prefix='event_flyers'):
     """
@@ -1172,8 +1206,25 @@ class SiteSettings(models.Model):
     font_preset = models.CharField(max_length=50, choices=FONT_PRESET_CHOICES, default='cormorant', help_text="Preset de fuentes tipográficas")
     allow_canvas_zoom = models.BooleanField(default=True, help_text="Permite o bloquea el zoom interactivo en el canvas de selección de asientos")
     pass_fees_to_buyer = models.BooleanField(default=True, help_text="Si está activo, transfiere el recargo (Gross-Up) del 3.6% + $3.00 MXN al comprador en Checkout para recibir el 100% íntegro de la venta en banco.")
-    custom_css = models.TextField(blank=True, null=True, default='', help_text="CSS personalizado global para todo el sitio")
+    custom_css = models.TextField(blank=True, null=True, default='', help_text="CSS personalizado global para todo el sitio (deprecado por seguridad)")
     section_themes = models.JSONField(default=dict, blank=True, null=True, help_text="Configuración visual granular por sección del sitio (Hero, Boletos, Mapa, Contacto, Tarot, etc.)")
+
+    # PaaS Design Token System (Autoritativo)
+    preset_name = models.CharField(max_length=50, choices=THEME_PRESET_CHOICES, default='ambar-imperial')
+    bg_primary = models.CharField(max_length=7, default='#080C0A')
+    bg_surface = models.CharField(max_length=7, default='#0C0F0D')
+    text_primary = models.CharField(max_length=7, default='#F4F6F0')
+    text_muted = models.CharField(max_length=7, default='#9CA3AF')
+    accent_primary = models.CharField(max_length=7, default='#E5A93B')
+    accent_secondary = models.CharField(max_length=7, default='#22A6B7')
+    font_heading = models.CharField(max_length=50, choices=FONT_PRESET_CHOICES, default='cormorant')
+    font_body = models.CharField(max_length=50, choices=FONT_BODY_CHOICES, default='outfit')
+    border_radius_scale = models.CharField(max_length=20, choices=BORDER_RADIUS_SCALE_CHOICES, default='soft')
+    surface_style = models.CharField(max_length=20, choices=SURFACE_STYLE_CHOICES, default='glass_subtle')
+    button_variant = models.CharField(max_length=20, choices=BUTTON_VARIANT_CHOICES, default='solid')
+    logo_url = models.CharField(max_length=500, blank=True, default='/logos/ms_ambar_logo_b.png')
+    favicon_url = models.CharField(max_length=500, blank=True, default='/favicon.ico')
+    updated_at = models.DateTimeField(auto_now=True)
 
     def get_theme_config(self):
         bio_image_str = None
@@ -1197,20 +1248,42 @@ class SiteSettings(models.Model):
         }
         sec_themes['biography'] = bio_merged
 
+        resolved_accent_primary = self.primary_color or self.accent_primary or '#E5A93B'
+        resolved_accent_secondary = self.secondary_color or self.accent_secondary or '#22A6B7'
+        resolved_bg_primary = self.background_start or self.bg_primary or '#080C0A'
+        resolved_bg_surface = self.card_background or self.bg_surface or '#0C0F0D'
+        resolved_text_primary = self.text_color or self.text_primary or '#F4F6F0'
+        resolved_font_heading = self.font_heading or self.font_preset or 'cormorant'
+
         return {
+            'preset_name': getattr(self, 'preset_name', 'ambar-imperial') or 'ambar-imperial',
+            'bg_primary': resolved_bg_primary,
+            'bg_surface': resolved_bg_surface,
+            'text_primary': resolved_text_primary,
+            'text_muted': getattr(self, 'text_muted', '#9CA3AF') or '#9CA3AF',
+            'accent_primary': resolved_accent_primary,
+            'accent_secondary': resolved_accent_secondary,
+            'font_heading': resolved_font_heading,
+            'font_body': getattr(self, 'font_body', 'outfit') or 'outfit',
+            'border_radius_scale': getattr(self, 'border_radius_scale', 'soft') or 'soft',
+            'surface_style': getattr(self, 'surface_style', 'glass_subtle') or 'glass_subtle',
+            'button_variant': getattr(self, 'button_variant', 'solid') or 'solid',
+            'logo_url': getattr(self, 'logo_url', '/logos/ms_ambar_logo_b.png') or '/logos/ms_ambar_logo_b.png',
+            'favicon_url': getattr(self, 'favicon_url', '/favicon.ico') or '/favicon.ico',
+            'updated_at': self.updated_at.isoformat() if getattr(self, 'updated_at', None) else None,
             'theme_mode': self.theme_mode or 'global',
-            'primary_color': self.primary_color or '#E5A93B',
-            'secondary_color': self.secondary_color or '#22A6B7',
-            'background_start': self.background_start or '#080c0a',
+            'primary_color': resolved_accent_primary,
+            'secondary_color': resolved_accent_secondary,
+            'background_start': resolved_bg_primary,
             'background_end': self.background_end or '#040605',
             'background_gradient': getattr(self, 'background_gradient', '') or '',
             'accent_color': self.accent_color or '#9F2B00',
-            'card_background': self.card_background or '#0c0f0d',
+            'card_background': resolved_bg_surface,
             'card_box_shadow': getattr(self, 'card_box_shadow', '') or '',
             'border_width': getattr(self, 'border_width', '1px') or '1px',
             'border_opacity': getattr(self, 'border_opacity', 0.25) if getattr(self, 'border_opacity', None) is not None else 0.25,
             'border_style_preset': getattr(self, 'border_style_preset', 'solid') or 'solid',
-            'text_color': self.text_color or '#F4F6F0',
+            'text_color': resolved_text_primary,
             'button_hover_bg': getattr(self, 'button_hover_bg', '#FFC048') or '#FFC048',
             'button_hover_text': getattr(self, 'button_hover_text', '#080c0a') or '#080c0a',
             'button_focus_ring': getattr(self, 'button_focus_ring', '#E5A93B') or '#E5A93B',
@@ -1226,8 +1299,8 @@ class SiteSettings(models.Model):
             'particle_shadow': getattr(self, 'particle_shadow', '') or '',
             'card_style': self.card_style or 'rounded-full',
             'background_pattern': self.background_pattern or 'stars',
-            'font_preset': self.font_preset or 'cormorant',
-            'custom_css': self.custom_css or '',
+            'font_preset': resolved_font_heading,
+            'custom_css': '',
             'bio_badge': self.bio_badge,
             'bio_title': self.bio_title,
             'bio_content': self.bio_content,
@@ -1250,6 +1323,7 @@ class SiteSettings(models.Model):
         try:
             from django.core.cache import cache
             cache.delete('ms_ambar_active_theme_global')
+            cache.delete('ms_ambar_theme_current_v1')
         except Exception as e:
             import logging
             logger = logging.getLogger(__name__)

@@ -3,12 +3,14 @@ from django.urls import path, include
 from apps.blog.views import BrevoWebhookView
 from config.cloudinary_storage import cloudinary_signature_view, cloudinary_assets_view
 
-from apps.tickets.views import EventViewSet
+from apps.tickets.views import EventViewSet, CurrentThemeView, ResetThemeView
 
 urlpatterns = [
     path('admin/cloudinary/signature/', cloudinary_signature_view, name='admin-cloudinary-signature'),
     path('admin/cloudinary/assets/', cloudinary_assets_view, name='admin-cloudinary-assets'),
     path('admin/', admin.site.urls),
+    path('api/theme/current/', CurrentThemeView.as_view(), name='theme-current'),
+    path('api/theme/reset/', ResetThemeView.as_view(), name='theme-reset'),
     path('api/webhooks/brevo', BrevoWebhookView.as_view(), name='brevo-webhook-root'),
     path('api/events/<int:pk>/toggle-online-sales/', EventViewSet.as_view({'post': 'toggle_online_sales'}), name='event-toggle-online-sales-direct'),
     path('api/events/<int:pk>/', EventViewSet.as_view({'get': 'retrieve', 'put': 'update', 'patch': 'partial_update', 'delete': 'destroy'}), name='event-detail-direct'),

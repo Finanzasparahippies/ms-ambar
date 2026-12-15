@@ -158,3 +158,102 @@ class ThemeCustomizationPageOverrideIntegrationTest(APITestCase):
         res2 = self.client.get(self.active_theme_url)
         self.assertEqual(res2.status_code, status.HTTP_200_OK)
         self.assertEqual(res2.data['primary_color'], '#9900FF')
+
+
+class PaasThemeCurrentEndpointSecurityAndPersistenceTest(APITestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        SiteSettings.objects.all().delete()
+        self.settings = SiteSettings.get()
+        self.admin_user = User.objects.create_user(
+            email='paas_admin@msambar.com',
+            username='paas_admin',
+            password='Password123!',
+            is_staff=True
+        )
+        self.regular_user = User.objects.create_user(
+            email='fan@msambar.com',
+            username='fan_user',
+            password='Password123!',
+            is_staff=False
+        )
+        self.current_url = reverse('theme-current')
+        self.reset_url = reverse('theme-reset')
+
+    def test_theme_current_get_is_public_and_patch_requires_admin_rbac(self):
+        # Público puede leer
+        res_get = self.client.get(self.current_url)
+        self.assertEqual(res_get.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_get.data['accent_primary'], '#E5A93B')
+
+        # Anónimo no puede mutar
+        res_anon = self.client.patch(self.current_url, {'accent_primary': '#112233'}, format='json')
+        self.assertIn(res_anon.status_code, [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN])
+
+        # Usuario no-admin recibe 403 Forbidden
+        self.client.force_authenticate(user=self.regular_user)
+        res_user = self.client.patch(self.current_url, {'accent_primary': '#112233'}, format='json')
+        self.assertEqual(res_user.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_strict_hex_enum_and_url_allowlist_validation(self):
+        self.client.force_authenticate(user=self.admin_user)
+
+        # HEX inválido / intento de inyección CSS
+        res_bad_hex = self.client.patch(
+            self.current_url,
+            {'bg_primary': '#000; background: url(javascript:alert(1))'},
+            format='json',
+        )
+        self.assertEqual(res_bad_hex.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Enum fuera de lista blanca
+        res_bad_enum = self.client.patch(
+            self.current_url,
+            {'border_radius_scale': '99px; evil'},
+            format='json',
+        )
+        self.assertEqual(res_bad_enum.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # URL insegura javascript:
+        res_bad_url = self.client.patch(
+            self.current_url,
+            {'logo_url': 'javascript:alert(1)'},
+            format='json',
+        )
+        self.assertEqual(res_bad_url.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_patch_persists_invalidates_cache_and_reset_restores_default(self):
+        self.client.force_authenticate(user=self.admin_user)
+
+        # Poblar caché
+        self.client.get(self.current_url)
+
+        # Guardar preset Marfil Editorial
+        res_patch = self.client.patch(
+            self.current_url,
+            {
+                'preset_name': 'marfil-editorial',
+                'bg_primary': '#F7F4EE',
+                'bg_surface': '#FFFFFF',
+                'accent_primary': '#9A5B13',
+                'border_radius_scale': 'sharp',
+                'surface_style': 'solid',
+                'button_variant': 'outline',
+            },
+            format='json',
+        )
+        self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
+
+        # GET posterior debe reflejar los cambios en BD (caché invalidado)
+        res_after = self.client.get(self.current_url)
+        self.assertEqual(res_after.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_after.data['preset_name'], 'marfil-editorial')
+        self.assertEqual(res_after.data['bg_primary'], '#F7F4EE')
+        self.assertEqual(res_after.data['border_radius_scale'], 'sharp')
+
+        # Reset debe restaurar Ámbar Imperial
+        res_reset = self.client.post(self.reset_url, {}, format='json')
+        self.assertEqual(res_reset.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_reset.data['preset_name'], 'ambar-imperial')
+        self.assertEqual(res_reset.data['accent_primary'], '#E5A93B')

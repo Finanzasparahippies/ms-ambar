@@ -2960,7 +2960,7 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div data-theme="dark" className="min-h-screen bg-[#080C0A] text-[#F4F6F0] flex flex-col items-center justify-center relative overflow-hidden font-sans">
+      <div data-theme="dark" style={{ backgroundColor: 'var(--color-bg-primary, #080C0A)', color: 'var(--color-text-primary, #F4F6F0)' }} className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden font-sans">
         {/* Background Glowing Orbs */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[450px] h-[450px] bg-amber-honey/10 blur-[150px] rounded-full pointer-events-none" />
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[250px] h-[250px] bg-amber-500/5 blur-[90px] rounded-full pointer-events-none animate-pulse" />
@@ -3136,7 +3136,7 @@ export default function AdminDashboard() {
   } : null);
 
   return (
-    <div data-theme="dark" className="min-h-screen text-[#F4F6F0] py-12 px-6 lg:px-12 relative overflow-hidden font-sans">
+    <div data-theme="dark" style={{ color: 'var(--color-text-primary, #F4F6F0)' }} className="min-h-screen py-12 px-6 lg:px-12 relative overflow-hidden font-sans">
       <style>{`
         @media print {
           body {

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { useCart } from '../context/CartContext';
+import { useEventTheme } from '../context/EventThemeContext';
 
 /** Decodes a JWT payload client-side (no signature verification). */
 function decodeJwt(token: string): Record<string, any> | null {
@@ -24,6 +25,7 @@ const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const router = useRouter();
   const { cartItemsCount, openCart, isCartBouncing } = useCart();
+  const { theme: siteTheme } = useEventTheme();
 
   useEffect(() => {
     // Force dark theme
@@ -127,7 +129,7 @@ const Navbar = () => {
           <div className="w-10 h-10 shrink-0 bg-amber-honey/10 border border-amber-honey/20 rounded-full flex items-center justify-center shadow-lg shadow-amber-honey/20 transition-all duration-300 group-hover:rotate-12 overflow-hidden p-1.5 animate-pulse">
             <img src="/logos/ms_ambar_monograma_b.png" alt="Ms Ambar" className="w-full h-full object-contain shrink-0" />
           </div>
-          <img src="/logos/ms_ambar_logo_b.png" alt="Ms Ambar" className="h-6 w-auto shrink-0 object-contain hover:opacity-85 transition-opacity" />
+          <img src={siteTheme.logoUrl || "/logos/ms_ambar_logo_b.png"} alt="Ms Ambar" className="h-6 w-auto shrink-0 object-contain hover:opacity-85 transition-opacity" />
         </Link>
 
         {/* Desktop Menu */}

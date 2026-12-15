@@ -126,9 +126,6 @@ export const ThemedSection: React.FC<ThemedSectionProps> = ({
           }}
         />
       )}
-      {spec.custom_css && (
-        <style dangerouslySetInnerHTML={{ __html: `[data-section-key="${sectionKey}"] { ${spec.custom_css} }` }} />
-      )}
       {children}
     </section>
   );
