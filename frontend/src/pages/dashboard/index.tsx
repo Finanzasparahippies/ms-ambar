@@ -828,6 +828,34 @@ export default function AdminDashboard() {
     }
   };
 
+  const insertHtmlIntoEditor = (html: string) => {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !campaignEditorRef.current) return;
+    campaignEditorRef.current.focus();
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && campaignEditorRef.current.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      if (document.queryCommandSupported && document.queryCommandSupported('insertHTML')) {
+        document.execCommand('insertHTML', false, html);
+      } else {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        const el = document.createElement('div');
+        el.innerHTML = html;
+        const frag = document.createDocumentFragment();
+        let node: ChildNode | null;
+        while ((node = el.firstChild)) {
+          frag.appendChild(node);
+        }
+        range.insertNode(frag);
+      }
+    } else {
+      campaignEditorRef.current.innerHTML += html;
+    }
+    const updated = campaignEditorRef.current.innerHTML;
+    if (editorActiveTab === 'body') setCampPoemText(updated);
+    else if (editorActiveTab === 'title') setCampEmailTitle(updated);
+    else if (editorActiveTab === 'footer') setCampFooterText(updated);
+  };
+
   const handleImageInsert = () => {
     const url = prompt('Ingresa la URL de la imagen:');
     if (url) {
