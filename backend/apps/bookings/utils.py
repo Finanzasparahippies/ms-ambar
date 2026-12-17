@@ -5,6 +5,12 @@ from fpdf import FPDF
 from django.template.loader import render_to_string
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMultiAlternatives
+from config.email_deliverability import (
+    STREAM_TRANSACTIONAL,
+    apply_stream_headers,
+    get_stream_from_email,
+    log_email_event,
+)
 from django.utils.html import strip_tags
 from django.conf import settings
 
@@ -127,14 +133,16 @@ def generate_booking_contract_pdf(contract):
         return False
 
 def send_booking_contract_emails(contract):
+    sender_email = get_stream_from_email(STREAM_TRANSACTIONAL)
+    manager_email = getattr(settings, 'DEFAULT_REPLY_TO_EMAIL', '') or getattr(settings, 'EMAIL_HOST_USER', '') or sender_email
     try:
         inquiry = contract.inquiry
-        
+
         if not contract.is_fully_signed:
             # Stage 1: Proposal sent to Client, notify Manager to track it
-            client_subject = "✨ Propuesta de Contrato de Booking - Ms Ambar"
+            client_subject = "Propuesta de Contrato de Booking - Ms Ambar"
             sign_url = f"{settings.FRONTEND_URL}/bookings/sign/{contract.id}"
-            
+
             client_context = {
                 'inquiry': inquiry,
                 'contract': contract,
@@ -150,17 +158,18 @@ def send_booking_contract_emails(contract):
                 f"{sign_url}\n\n"
                 f"Saludos cordiales,\nMS AMBAR Management"
             )
-            
+
             # Send proposal email to client
-            email_client = EmailMultiAlternatives(client_subject, client_text, settings.EMAIL_HOST_USER, [inquiry.email])
+            email_client = EmailMultiAlternatives(client_subject, client_text, sender_email, [inquiry.email])
+            apply_stream_headers(email_client, stream=STREAM_TRANSACTIONAL)
             email_client.attach_alternative(client_html, "text/html")
             if contract.pdf_file:
                 contract.pdf_file.seek(0)
                 email_client.attach(f"Propuesta_Contrato_Booking_{contract.id}.pdf", contract.pdf_file.read(), 'application/pdf')
-            email_client.send()
-            
+            email_client.send(fail_silently=False)
+
             # Send notification to Manager/Agent
-            manager_subject = f"🔔 Nuevo Booking Recibido: {inquiry.name} ({inquiry.date})"
+            manager_subject = f"Nuevo Booking Recibido: {inquiry.name} ({inquiry.date})"
             manager_context = {
                 'inquiry': inquiry,
                 'contract': contract,
@@ -175,14 +184,15 @@ def send_booking_contract_emails(contract):
                 f"Mensaje: {inquiry.message}\n\n"
                 f"Se generó la propuesta #{contract.id} con honorarios de ${contract.fee} MXN. Firma del cliente pendiente."
             )
-            email_manager = EmailMultiAlternatives(manager_subject, manager_text, settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER])
+            email_manager = EmailMultiAlternatives(manager_subject, manager_text, sender_email, [manager_email])
+            apply_stream_headers(email_manager, stream=STREAM_TRANSACTIONAL)
             email_manager.attach_alternative(manager_html, "text/html")
-            email_manager.send()
-            
+            email_manager.send(fail_silently=False)
+
         else:
             # Stage 2: Fully Signed Contract copies sent to client and manager
-            final_subject = f"✅ Contrato de Booking Certificado - {inquiry.name} ({inquiry.date})"
-            
+            final_subject = f"Contrato de Booking Certificado - {inquiry.name} ({inquiry.date})"
+
             final_context = {
                 'inquiry': inquiry,
                 'contract': contract,
@@ -195,15 +205,24 @@ def send_booking_contract_emails(contract):
                 f"Nos vemos pronto en el escenario.\n\n"
                 f"MS AMBAR Management"
             )
-            
-            recipients = [inquiry.email, settings.EMAIL_HOST_USER]
+
+            recipients = [inquiry.email, manager_email]
             for dest in recipients:
-                email = EmailMultiAlternatives(final_subject, final_text, settings.EMAIL_HOST_USER, [dest])
+                email = EmailMultiAlternatives(final_subject, final_text, sender_email, [dest])
+                apply_stream_headers(email, stream=STREAM_TRANSACTIONAL)
                 email.attach_alternative(final_html, "text/html")
                 if contract.pdf_file:
                     contract.pdf_file.seek(0)
                     email.attach(f"Contrato_Booking_Ambar_{contract.id}_FINAL.pdf", contract.pdf_file.read(), 'application/pdf')
-                email.send()
-                
+                email.send(fail_silently=False)
+
     except Exception as e:
-        logging.error(f"Failed to send booking contract emails: {e}", exc_info=True)
+        log_email_event(
+            status='failed',
+            stream_type=STREAM_TRANSACTIONAL,
+            provider='booking_dispatch',
+            recipient_list=[getattr(contract.inquiry, 'email', '')],
+            error=e,
+            level=logging.ERROR,
+        )
+        raise

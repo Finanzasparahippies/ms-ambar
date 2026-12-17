@@ -9,6 +9,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import EmailMultiAlternatives
+from config.email_deliverability import (
+    STREAM_TRANSACTIONAL,
+    apply_stream_headers,
+    get_stream_from_email,
+)
 from django.template.loader import render_to_string
 from django.utils import timezone
 from .shipping import (
@@ -451,9 +456,10 @@ def send_order_confirmation_email(order):
         email = EmailMultiAlternatives(
             subject,
             text_content,
-            settings.DEFAULT_FROM_EMAIL,
+            get_stream_from_email(STREAM_TRANSACTIONAL),
             [order.user_email]
         )
+        apply_stream_headers(email, stream=STREAM_TRANSACTIONAL)
         email.attach_alternative(html_content, "text/html")
         email.send(fail_silently=False)
         logger.info(f"Order confirmation email sent for order {order.id} to {order.user_email}")
@@ -1338,4 +1344,4 @@ class PublicTrackingView(APIView):
         if order:
             data["order_id"] = order.id
             data["shipping_status"] = order.shipping_status
-        return Response(data, status=status.HTTP_200_OK)
+        return Response(data, status=status.HTTP_200_OK)

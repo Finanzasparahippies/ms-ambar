@@ -3,6 +3,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
+import html as html_lib
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
@@ -14,6 +15,12 @@ from .serializers import CategorySerializer, PostSerializer, NewsletterSubscribe
 from .utils import send_failover_email, set_brevo_quota_full
 from .email_security import HEX_COLOR_RE, is_light_hex, sanitize_email_html
 from config.email_waterfall import is_brevo_webhook_event_duplicate
+from config.email_deliverability import (
+    STREAM_MARKETING,
+    STREAM_TRANSACTIONAL,
+    build_aligned_message_id,
+    html_to_clean_text,
+)
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from rest_framework.views import APIView
@@ -61,65 +68,52 @@ def send_newsletter_email(post):
                 parts = image_url.split("/upload/", 1)
                 image_url = f"{parts[0]}/upload/f_auto,q_auto,w_800/{parts[1]}"
 
-    # Beautiful HTML layout matching ms-ambar aesthetics
+    # Clean HTML layout matching ms-ambar aesthetics (optimized for Primary Inbox)
+    api_base = (getattr(settings, 'BACKEND_URL', '') or settings.FRONTEND_URL or 'https://msambar.com').rstrip('/')
+    safe_post_title = html_lib.escape(post.title or '', quote=True)
     for sub in subscribers:
-        divider_id = uuid.uuid4().hex
+        sub_token = getattr(sub, 'token', None) or str(sub.id)
+        unsub_api_url = f"{api_base}/api/blog/subscribers/unsubscribe/?token={sub_token}"
+        unsub_web_url = f"{settings.FRONTEND_URL}/ambar-te-escribe?unsubscribe={sub.email}"
         html_content = f"""
         <html>
           <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <style>
-              @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800;900&display=swap');
-              body, table, td, a {{
-                font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-              }}
-            </style>
           </head>
-          <body style="background-color: #080C0A; color: #F4F6F0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; padding: 40px 20px; margin: 0; -webkit-font-smoothing: antialiased;">
-            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; margin: 0 auto; background: #0B0F0D; border: 1px solid rgba(229, 169, 59, 0.12); border-radius: 32px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02);">
+          <body style="background-color: #080C0A; color: #F4F6F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 32px 16px; margin: 0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; margin: 0 auto; background: #0B0F0D; border: 1px solid rgba(229, 169, 59, 0.16); border-radius: 20px;">
               <tr>
-                <td style="padding: 40px;">
+                <td style="padding: 36px 32px;">
                   
-                  <!-- Header/Logo -->
-                  <div style="text-align: center; margin-bottom: 40px;">
-                    <div style="display: inline-block; width: 60px; height: 60px; background-color: #080C0A; border: 1px solid rgba(229, 169, 59, 0.35); border-radius: 50%; overflow: hidden; text-align: center; padding: 6px; box-sizing: border-box; box-shadow: 0 0 20px rgba(229, 169, 59, 0.12); vertical-align: middle;">
-                      <img src="{settings.FRONTEND_URL}/logos/ms_ambar_monograma_b.png" alt="A" style="width: 100%; height: 100%; object-fit: contain; display: block; margin: 0 auto;" />
-                    </div>
-                    <h1 style="color: #F4F6F0; font-size: 26px; font-weight: 900; letter-spacing: -0.05em; margin-top: 15px; margin-bottom: 5px; text-transform: uppercase; font-style: italic;">Ms Ambar</h1>
-                    <div style="height: 1px; width: 40px; background-color: rgba(229, 169, 59, 0.3); margin: 8px auto;"></div>
-                    <p style="color: #E5A93B; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 4px; margin: 0;">Club Exclusivo</p>
+                  <!-- Header -->
+                  <div style="text-align: center; margin-bottom: 32px;">
+                    <img src="{settings.FRONTEND_URL}/logos/ms_ambar_monograma_b.png" alt="Ms Ambar" width="52" height="52" style="width: 52px; height: 52px; object-fit: contain; display: block; margin: 0 auto 12px auto;" />
+                    <h1 style="color: #F4F6F0; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; margin: 0; font-style: italic;">Ms Ambar</h1>
                   </div>
                   
                   <!-- Post cover image if exists -->
-                  {f"<div style='border-radius: 24px; overflow: hidden; margin-bottom: 30px; border: 1px solid rgba(255,255,255,0.05);'><img src='{image_url}' style='width: 100%; height: auto; display: block;' /></div>" if image_url else ""}
+                  {f"<div style='border-radius: 16px; overflow: hidden; margin-bottom: 24px;'><img src='{image_url}' alt='{safe_post_title}' style='width: 100%; height: auto; display: block;' /></div>" if image_url else ""}
                   
                   <!-- Content -->
-                  <h2 style="color: #F4F6F0; font-size: 28px; font-weight: 900; line-height: 1.2; margin-top: 0; margin-bottom: 20px; letter-spacing: -0.02em;">{post.title}</h2>
+                  <h2 style="color: #F4F6F0; font-size: 24px; font-weight: 800; line-height: 1.25; margin-top: 0; margin-bottom: 18px;">{safe_post_title}</h2>
                   
-                  <div style="color: rgba(244, 246, 240, 0.8); font-size: 15px; line-height: 1.8; margin-bottom: 30px;">
+                  <div style="color: #E2E6DF; font-size: 15px; line-height: 1.75; margin-bottom: 28px;">
                     {post.content}
                   </div>
                   
                   <!-- Button link -->
-                  <div style="text-align: center; margin-bottom: 45px;">
-                    <a href="{settings.FRONTEND_URL}/ambar-te-escribe" style="background-color: #E5A93B; color: #080C0A; padding: 16px 32px; border-radius: 16px; font-size: 12px; font-weight: 900; text-transform: uppercase; text-decoration: none; display: inline-block; letter-spacing: 1px;">
-                      Leer Entrada Completa
+                  <div style="text-align: center; margin-bottom: 32px;">
+                    <a href="{settings.FRONTEND_URL}/ambar-te-escribe" style="background-color: #E5A93B; color: #080C0A; padding: 14px 28px; border-radius: 12px; font-size: 13px; font-weight: 800; text-decoration: none; display: inline-block;">
+                      Leer entrada completa
                     </a>
                   </div>
-                  
-                  <!-- Invisible Gmail quote-breaker divider -->
-                  <div style="display:none;font-size:0;max-height:0;line-height:0;mso-hide:all;">{divider_id}</div>
 
                   <!-- Footer -->
-                  <div style="text-align: center; border-top: 1px solid rgba(244, 246, 240, 0.06); padding-top: 25px; margin-top: 45px; color: rgba(244, 246, 240, 0.35); font-size: 11px; line-height: 1.6;">
-                    <p style="margin: 0 0 10px 0; font-weight: 500;">Recibiste este correo porque estás suscrito a las cartas de Ms Ambar.</p>
+                  <div style="text-align: center; border-top: 1px solid rgba(244, 246, 240, 0.08); padding-top: 20px; margin-top: 32px; color: #9CA3AF; font-size: 12px; line-height: 1.6;">
+                    <p style="margin: 0 0 8px 0;">Recibiste este correo porque estás suscrito a las cartas de Ms Ambar.</p>
                     <p style="margin: 0;">
-                      <a href="{settings.FRONTEND_URL}/ambar-te-escribe?unsubscribe={sub.email}" style="color: #E5A93B; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.25); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;">Desuscribirse</a>
-                    </p>
-                    <!-- Premium Watermark Signature -->
-                    <p style="margin: 30px 0 0 0; font-size: 8px; color: rgba(244, 246, 240, 0.15); letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">
-                      Diseñado con alma por <a href="https://nectarlabs.dev" target="_blank" style="color: rgba(229, 169, 59, 0.45); text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.2); font-weight: 800; transition: all 0.3s;">Nectar Labs</a>
+                      <a href="{unsub_web_url}" style="color: #E5A93B; text-decoration: underline;">Desuscribirse</a>
                     </p>
                   </div>
                   
@@ -129,71 +123,63 @@ def send_newsletter_email(post):
           </body>
         </html>
         """
-        text_content = strip_tags(html_content)
         html_minified = _minify_email_html(html_content)
+        text_content = html_to_clean_text(html_minified)
         _warn_if_html_oversized(html_minified, f"newsletter post:{post.id} → {sub.email}")
         try:
-            unique_msg_id = f"<{uuid.uuid4()}@msambar.com>"
-            send_failover_email(subject, html_minified, text_content, [sub.email], headers={'Message-ID': unique_msg_id})
+            unique_msg_id = build_aligned_message_id()
+            send_failover_email(
+                subject,
+                html_minified,
+                text_content,
+                [sub.email],
+                unsubscribe_url=unsub_api_url,
+                headers={'Message-ID': unique_msg_id},
+                stream=STREAM_MARKETING,
+            )
         except Exception as e:
             logger.error(f"Error sending newsletter email to {sub.email} via all failover providers: {e}")
 
 def send_welcome_email(subscriber):
-    subject = "✨ Bienvenido al Newsletter de Ms Ambar"
+    subject = "Bienvenido a las cartas de Ms Ambar"
+    safe_name = html_lib.escape(subscriber.name or '', quote=True)
     
-    # Beautiful HTML layout matching ms-ambar aesthetics
+    # Clean 1:1 personal welcome email (Transactional stream: no bulk headers or promo watermarks)
     html_content = f"""
     <html>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>
-          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800;900&display=swap');
-          body, table, td, a {{
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-          }}
-        </style>
       </head>
-      <body style="background-color: #080C0A; color: #F4F6F0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; padding: 40px 20px; margin: 0; -webkit-font-smoothing: antialiased;">
-        <div style="max-width: 600px; margin: 0 auto; background: #0B0F0D; border: 1px solid rgba(229, 169, 59, 0.12); padding: 40px; border-radius: 32px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02);">
+      <body style="background-color: #080C0A; color: #F4F6F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 32px 16px; margin: 0;">
+        <div style="max-width: 580px; margin: 0 auto; background: #0B0F0D; border: 1px solid rgba(229, 169, 59, 0.16); padding: 36px 32px; border-radius: 20px;">
           
-          <!-- Header/Logo -->
-          <div style="text-align: center; margin-bottom: 40px;">
-            <div style="display: inline-block; width: 60px; height: 60px; background-color: #080C0A; border: 1px solid rgba(229, 169, 59, 0.35); border-radius: 50%; overflow: hidden; text-align: center; padding: 6px; box-sizing: border-box; box-shadow: 0 0 20px rgba(229, 169, 59, 0.12); vertical-align: middle;">
-              <img src="{settings.FRONTEND_URL}/logos/ms_ambar_monograma_b.png" alt="A" style="width: 100%; height: 100%; object-fit: contain; display: block; margin: 0 auto;" />
-            </div>
-            <h1 style="color: #F4F6F0; font-size: 26px; font-weight: 900; letter-spacing: -0.05em; margin-top: 15px; margin-bottom: 5px; text-transform: uppercase; font-style: italic;">Ms Ambar</h1>
-            <div style="height: 1px; width: 40px; background-color: rgba(229, 169, 59, 0.3); margin: 8px auto;"></div>
-            <p style="color: #E5A93B; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 4px; margin: 0;">Club Exclusivo</p>
+          <!-- Header -->
+          <div style="text-align: center; margin-bottom: 28px;">
+            <img src="{settings.FRONTEND_URL}/logos/ms_ambar_monograma_b.png" alt="Ms Ambar" width="52" height="52" style="width: 52px; height: 52px; object-fit: contain; display: block; margin: 0 auto 12px auto;" />
+            <h1 style="color: #F4F6F0; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; margin: 0; font-style: italic;">Ms Ambar</h1>
           </div>
           
           <!-- Content -->
-          <h2 style="color: #F4F6F0; font-size: 24px; font-weight: 900; line-height: 1.2; margin-top: 0; margin-bottom: 20px; letter-spacing: -0.02em; text-align: center;">
-            {f"¡Hola, {subscriber.name}!" if subscriber.name else "¡Gracias por unirte a nuestro viaje!"}
+          <h2 style="color: #F4F6F0; font-size: 22px; font-weight: 800; line-height: 1.3; margin-top: 0; margin-bottom: 16px; text-align: center;">
+            {f"Hola, {safe_name}." if safe_name else "Gracias por acompañarnos."}
           </h2>
           
-          <div style="color: rgba(244, 246, 240, 0.8); font-size: 15px; line-height: 1.8; margin-bottom: 30px; text-align: center;">
-            {f"Gracias por unirte a nuestro viaje. " if subscriber.name else ""}A partir de ahora, recibirás antes que nadie nuestras crónicas, fechas de presentaciones, sets exclusivos y actualizaciones del universo sonoro y visual de Ms Ambar.
+          <div style="color: #E2E6DF; font-size: 15px; line-height: 1.75; margin-bottom: 28px; text-align: center;">
+            {f"Gracias por unirte a nuestro viaje. " if safe_name else ""}A partir de ahora recibirás nuestras crónicas, próximas fechas de presentaciones y novedades de Ms Ambar.
           </div>
           
           <!-- Button link -->
-          <div style="text-align: center; margin-bottom: 45px;">
-            <a href="{settings.FRONTEND_URL}/tour" style="background-color: #E5A93B; color: #080C0A; padding: 16px 32px; border-radius: 16px; font-size: 12px; font-weight: 900; text-transform: uppercase; text-decoration: none; display: inline-block; letter-spacing: 1px;">
-              Ver Próximas Fechas del Tour
+          <div style="text-align: center; margin-bottom: 28px;">
+            <a href="{settings.FRONTEND_URL}/tour" style="background-color: #E5A93B; color: #080C0A; padding: 14px 28px; border-radius: 12px; font-size: 13px; font-weight: 800; text-decoration: none; display: inline-block;">
+              Ver próximas fechas del tour
             </a>
           </div>
-
-          <!-- Invisible Gmail quote-breaker divider -->
-          <div style="display:none!important;font-size:0;max-height:0;line-height:0;opacity:0;mso-hide:all;">{uuid.uuid4().hex}</div>
           
           <!-- Footer -->
-          <div style="text-align: center; border-top: 1px solid rgba(244, 246, 240, 0.06); padding-top: 25px; margin-top: 45px; color: rgba(244, 246, 240, 0.35); font-size: 11px; line-height: 1.6;">
-            <p style="margin: 0 0 10px 0; font-weight: 500;">Recibiste este correo porque te suscribiste en nuestro sitio web.</p>
-            <p style="margin: 0;"><a href="{settings.FRONTEND_URL}/ambar-te-escribe?unsubscribe={subscriber.email}" style="color: #E5A93B; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.25); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;">Desuscribirse</a></p>
-            <!-- Premium Watermark Signature -->
-            <p style="margin: 30px 0 0 0; font-size: 8px; color: rgba(244, 246, 240, 0.15); letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">
-              Diseñado con alma por <a href="https://nectarlabs.dev" target="_blank" style="color: rgba(229, 169, 59, 0.45); text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.2); font-weight: 800; transition: all 0.3s;">Nectar Labs</a>
-            </p>
+          <div style="text-align: center; border-top: 1px solid rgba(244, 246, 240, 0.08); padding-top: 20px; margin-top: 28px; color: #9CA3AF; font-size: 12px; line-height: 1.6;">
+            <p style="margin: 0 0 8px 0;">Recibiste este correo porque te suscribiste en nuestro sitio web.</p>
+            <p style="margin: 0;"><a href="{settings.FRONTEND_URL}/ambar-te-escribe?unsubscribe={subscriber.email}" style="color: #E5A93B; text-decoration: underline;">Desuscribirse</a></p>
           </div>
           
         </div>
@@ -201,11 +187,18 @@ def send_welcome_email(subscriber):
     </html>
     """
     
-    text_content = strip_tags(html_content)
     html_minified = _minify_email_html(html_content)
+    text_content = html_to_clean_text(html_minified)
     _warn_if_html_oversized(html_minified, f"welcome → {subscriber.email}")
     try:
-        send_failover_email(subject, html_minified, text_content, [subscriber.email])
+        send_failover_email(
+            subject,
+            html_minified,
+            text_content,
+            [subscriber.email],
+            headers={'Message-ID': build_aligned_message_id()},
+            stream=STREAM_TRANSACTIONAL,
+        )
     except Exception as e:
         logger.error(f"Error sending welcome newsletter email to {subscriber.email} via all failover providers: {e}")
 
@@ -717,31 +710,31 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
         font_family = "'Georgia', serif"
         badge_bg = "rgba(6, 182, 212, 0.15)"
         
-    # Map and load custom premium typography if selected
+    # Map typography without external @import font trackers (reduces Gmail CSS stripping & Promotions weight)
     font_configs = {
         'serif': {
             'import': "",
             'family': "Georgia, Garamond, serif"
         },
         'playfair': {
-            'import': "@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&display=swap');",
+            'import': "",
             'family': "'Playfair Display', Georgia, serif"
         },
         'cinzel': {
-            'import': "@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&display=swap');",
+            'import': "",
             'family': "'Cinzel', Georgia, serif"
         },
         'garamond': {
-            'import': "@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400&display=swap');",
-            'family': "'Cormorant Garamond', 'Times New Roman', serif"
+            'import': "",
+            'family': "'Cormorant Garamond', 'Times New Roman', Georgia, serif"
         },
         'montserrat': {
-            'import': "@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap');",
-            'family': "'Montserrat', Helvetica, Arial, sans-serif"
+            'import': "",
+            'family': "'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
         },
         'pinyon': {
-            'import': "@import url('https://fonts.googleapis.com/css2?family=Pinyon+Script&display=swap');",
-            'family': "'Pinyon Script', cursive"
+            'import': "",
+            'family': "'Pinyon Script', Georgia, cursive"
         }
     }
 
@@ -884,12 +877,16 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
         elif image_align_desktop == 'right':
             wrapper_style += " text-align: right;"
             
+        safe_cover_alt = html_lib.escape(
+            re.sub(r'<[^>]*>', '', getattr(campaign, 'email_title', '') or campaign.subject or 'Ms Ambar').strip()[:120],
+            quote=True,
+        ) or 'Ms Ambar'
         image_html = f"""
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 30px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 24px;">
           <tr>
             <td align="{image_align_desktop}" style="padding: 0;">
               <div class="email-cover-wrapper" style="{wrapper_style}">
-                  <img class="email-cover-image" src="{cover_image_url}" width="100%" style="width: {image_width_desktop}; max-width: 100%; height: auto; border-radius: {image_radius}; border: {border_style}; display: inline-block;" />
+                  <img class="email-cover-image" src="{cover_image_url}" alt="{safe_cover_alt}" width="100%" style="width: {image_width_desktop}; max-width: 100%; height: auto; border-radius: {image_radius}; border: {border_style}; display: inline-block;" />
               </div>
             </td>
           </tr>
@@ -1172,9 +1169,39 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     if footer_text_to_render:
         footer_html = f"<div style='margin: 0 0 10px 0;'>{footer_text_to_render}</div>"
     else:
-        footer_html = "<p style='margin: 0 0 10px 0; font-weight: 500;'>Recibiste este correo porque eres parte del club de Ms Ambar.</p>"
+        footer_html = "<p style='margin: 0 0 10px 0; font-weight: 500;'>Recibiste este correo porque estás suscrito a las cartas de Ms Ambar.</p>"
     footer_html = make_urls_absolute(footer_html)
     hover_rules_css = "\n".join(hover_css_rules)
+    personal_letter_mode = bool(custom_styles.get('personal_letter_mode', False))
+
+    if personal_letter_mode:
+        html_content = f"""
+        <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          </head>
+          <body bgcolor="{bg_color}" style="background-color: {bg_color}; color: {body_color}; font-family: {body_font_family}; padding: 24px 16px; margin: 0;">
+            <div style="display: none; font-size: 1px; color: {bg_color}; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden;">{email_snippet}</div>
+            <div style="max-width: {card_max_width_desktop}; margin: 0 auto; background-color: {card_bg}; border: {border_style}; border-radius: 12px; padding: 32px 28px; text-align: left;">
+              <p style="margin: 0 0 20px 0; font-size: 13px; font-weight: 700; color: {sender_name_color}; letter-spacing: 0.04em;">{sender_name}</p>
+              {image_html}
+              <h2 style="color: {title_color}; font-family: {title_font_family}; font-size: {title_font_size_desktop}; font-weight: 800; line-height: 1.3; margin: 0 0 20px 0;">{email_title_to_render}</h2>
+              <div style="color: {body_color}; font-family: {body_font_family}; font-size: {body_font_size_desktop}; line-height: 1.75; text-align: {body_alignment_desktop}; margin-bottom: 24px;">
+                {poem_paragraphs}
+              </div>
+              {f'<div style="margin: 20px 0;">{cta_html}</div>' if cta_html else ''}
+              <div style="color: {footer_color}; font-family: {footer_font_family}; border-top: 1px solid {divider_color}; padding-top: 18px; margin-top: 28px; font-size: 12px; line-height: 1.6;">
+                {footer_html}
+                <p style="margin: 0;"><a href="{unsubscribe_url}" style="color: {accent_color}; text-decoration: underline;">Desuscribirse</a></p>
+              </div>
+            </div>
+          </body>
+        </html>
+        """
+        html_content = _minify_email_html(html_content)
+        _warn_if_html_oversized(html_content, f"campaign-personal:{campaign.id} → {sub_email}")
+        return html_content
 
     html_content = f"""
     <html>
@@ -1285,24 +1312,24 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
       </head>
       <body class="email-body" bgcolor="{bg_color}" style="background-color: {bg_color}; color: {text_color}; font-family: {body_font_family}; padding: 0; margin: 0; text-align: center; -webkit-font-smoothing: antialiased;">
         <div style="display: none; font-size: 1px; color: {bg_color}; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
-          {email_snippet} &nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+          {email_snippet}
         </div>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{bg_color}" style="background-color: {bg_color}; width: 100%; margin: 0; padding: 0; border-collapse: collapse;">
           <tr>
             <td align="center" bgcolor="{bg_color}" class="email-body" style="background-color: {bg_color}; padding: 12px 0; text-align: center;">
-              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 280px; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; border: {border_style}; border-radius: 20px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 50px rgba(229, 169, 59, 0.02); text-align: left; border-collapse: separate;">
+              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 280px; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; border: {border_style}; border-radius: 20px; text-align: left; border-collapse: separate;">
                 <tr>
                   <td {f'background="{bg_url}"' if bg_url else f'bgcolor="{card_bg}"'} style="background-color: {card_bg}; {bg_style} padding: 0; border-radius: 20px; text-align: left;">
                     <div style="{overlay_style} padding: {card_padding_desktop}; border-radius: 20px;">
           
           <!-- Header/Logo -->
-          <div class="email-header" style="text-align: center; margin-bottom: 40px;">
-            <div style="display: inline-block; width: 60px; height: 60px; background-color: #080C0A; border: 1px solid rgba(229, 169, 59, 0.35); border-radius: 50%; overflow: hidden; text-align: center; padding: 6px; box-sizing: border-box; box-shadow: 0 0 20px rgba(229, 169, 59, 0.12); vertical-align: middle;">
-              <img src="{settings.FRONTEND_URL}/logos/ms_ambar_monograma_b.png" alt="A" style="width: 100%; height: 100%; object-fit: contain; display: block; margin: 0 auto;" />
+          <div class="email-header" style="text-align: center; margin-bottom: 32px;">
+            <div style="display: inline-block; width: 56px; height: 56px; background-color: #080C0A; border: 1px solid rgba(229, 169, 59, 0.35); border-radius: 50%; overflow: hidden; text-align: center; padding: 6px; box-sizing: border-box; vertical-align: middle;">
+              <img src="{settings.FRONTEND_URL}/logos/ms_ambar_monograma_b.png" alt="{html_lib.escape(sender_name, quote=True)}" style="width: 100%; height: 100%; object-fit: contain; display: block; margin: 0 auto;" />
             </div>
-            <h1 style="color: {sender_name_color}; font-size: 26px; font-weight: 900; letter-spacing: -0.05em; margin-top: 15px; margin-bottom: 5px; text-transform: uppercase; font-style: italic;">{sender_name}</h1>
+            <h1 style="color: {sender_name_color}; font-size: 24px; font-weight: 900; letter-spacing: -0.04em; margin-top: 14px; margin-bottom: 4px; font-style: italic;">{sender_name}</h1>
             <div style="height: 1px; width: 40px; background-color: rgba(229, 169, 59, 0.3); margin: 8px auto;"></div>
-            <p style="color: {accent_color}; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 4px; margin: 0;">Ambar te escribe • Club Exclusivo</p>
+            <p style="color: {accent_color}; font-size: 10px; font-weight: 700; letter-spacing: 2px; margin: 0;">Ámbar te escribe</p>
           </div>
           
           <!-- Cover image if exists -->
@@ -1327,13 +1354,9 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
           </div>
           
           <!-- Footer Block -->
-          <div class="email-footer" style="color: {footer_color}; font-family: {footer_font_family}; padding: {footer_padding}; border-radius: {footer_radius}; {footer_bg_style}; text-align: center; border-top: 1px solid {divider_color}; padding-top: 25px; margin-top: 45px; line-height: 1.6; box-sizing: border-box;">
+          <div class="email-footer" style="color: {footer_color}; font-family: {footer_font_family}; padding: {footer_padding}; border-radius: {footer_radius}; {footer_bg_style}; text-align: center; border-top: 1px solid {divider_color}; padding-top: 22px; margin-top: 36px; line-height: 1.6; box-sizing: border-box;">
             {footer_html}
-            <p style="margin: 0;"><a href="{unsubscribe_url}" style="color: {accent_color}; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.25); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;">Desuscribirse del boletín</a></p>
-            <!-- Premium Watermark Signature (with unique edition stamp to prevent Gmail '...' trimming) -->
-            <p style="margin: 24px 0 0 0; font-size: 9px; color: {watermark_color}; letter-spacing: 1.5px; text-transform: uppercase; font-weight: bold;">
-              Diseñado con amor por <a href="https://nectarlabs.dev" target="_blank" style="color: {accent_color}; text-decoration: none; border-bottom: 1px solid rgba(229, 169, 59, 0.2); font-weight: 800;">Nectar Labs</a> · Ref. {uuid.uuid4().hex[:6].upper()}
-            </p>
+            <p style="margin: 0;"><a href="{unsubscribe_url}" style="color: {accent_color}; text-decoration: underline; font-weight: 600; font-size: 11px;">Desuscribirse del boletín</a></p>
           </div>
           
                     </div>
@@ -1364,18 +1387,26 @@ def send_campaign_emails(campaign, base_url=None):
     sent_count = 0
     failed_count = 0
 
-    clean_base = (base_url or '').rstrip('/')
+    clean_base = (
+        base_url
+        or getattr(settings, 'BACKEND_URL', '')
+        or getattr(settings, 'FRONTEND_URL', 'https://msambar.com')
+    ).rstrip('/')
     for sub in subscribers:
-        html_content = get_campaign_html_template(campaign, sub.email, base_url=base_url)
+        html_content = get_campaign_html_template(campaign, sub.email, base_url=clean_base)
         sub_token = getattr(sub, 'token', None) or str(sub.id)
         unsub_url = f"{clean_base}/api/blog/subscribers/unsubscribe/?token={sub_token}"
-        cta_link_val = campaign.cta_link or f"{clean_base}/ambar-te-escribe"
-        text_content = f"{campaign.subject}\n\n{strip_tags(campaign.poem_text)}\n\nVer más: {cta_link_val}\n\nDesuscribirse: {unsub_url}"
+        text_content = html_to_clean_text(html_content)
         try:
-            unique_msg_id = f"<{uuid.uuid4()}@msambar.com>"
+            unique_msg_id = build_aligned_message_id()
             send_failover_email(
-                campaign.subject, html_content, text_content, [sub.email],
-                unsubscribe_url=unsub_url, headers={'Message-ID': unique_msg_id}
+                campaign.subject,
+                html_content,
+                text_content,
+                [sub.email],
+                unsubscribe_url=unsub_url,
+                headers={'Message-ID': unique_msg_id},
+                stream=STREAM_MARKETING,
             )
             sent_count += 1
         except Exception as e:
@@ -1586,14 +1617,17 @@ class EmailCampaignViewSet(viewsets.ModelViewSet):
 
         base_url = self._resolve_base_url(request)
         html_content = get_campaign_html_template(campaign, test_email, base_url=base_url)
-        cta_link_val = campaign.cta_link or f"{base_url.rstrip('/')}/ambar-te-escribe"
-        text_content = f"[PRUEBA] {campaign.subject}\n\n{strip_tags(campaign.poem_text)}\n\nVer más: {cta_link_val}"
+        text_content = html_to_clean_text(html_content)
+        unsub_url = f"{base_url.rstrip('/')}/ambar-te-escribe?unsubscribe={test_email}"
         try:
             provider = send_failover_email(
                 f"[PRUEBA] {campaign.subject}",
                 html_content,
                 text_content,
                 [test_email],
+                unsubscribe_url=unsub_url,
+                headers={'Message-ID': build_aligned_message_id()},
+                stream=STREAM_MARKETING,
             )
             return Response({
                 "message": f"Correo de prueba enviado a {test_email} vía {provider or 'SMTP'}.",

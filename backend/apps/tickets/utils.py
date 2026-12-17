@@ -8,8 +8,16 @@ from django.utils.timezone import localtime
 from email.mime.image import MIMEImage
 from django.conf import settings
 from django.template.loader import render_to_string
+import html as html_lib
 from django.core.mail import EmailMultiAlternatives
 from config.email_waterfall import dispatch_email_async
+from config.email_deliverability import (
+    STREAM_MARKETING,
+    STREAM_TRANSACTIONAL,
+    apply_stream_headers,
+    get_stream_from_email,
+)
+from apps.blog.email_security import sanitize_email_html
 
 
 logger = logging.getLogger(__name__)
@@ -185,13 +193,14 @@ def send_ticket_email(ticket):
 
     logger.info(f"[DELIVERY/SMTP] [Email: {ticket.user_email} | EventID: {ticket.event.id} | TicketUUID: {ticket.token} | StripeID: {ticket.stripe_session_id or '-'}] Iniciando pipeline de correo para destinatario: {ticket.user_email}")
 
-    # 5. Inicializar el objeto base de Django Mail
+    # 5. Inicializar el objeto base de Django Mail (Flujo Transaccional 1:1)
     msg = EmailMultiAlternatives(
         subject=subject,
         body=text_content,
-        from_email=settings.DEFAULT_FROM_EMAIL, # Delega la firma inicial a los settings globales
+        from_email=get_stream_from_email(STREAM_TRANSACTIONAL),
         to=[ticket.user_email]
     )
+    apply_stream_headers(msg, stream=STREAM_TRANSACTIONAL)
     msg.attach_alternative(html_content, "text/html")
     msg.mixed_subtype = 'related'
 
@@ -306,19 +315,25 @@ def send_coupon_email(coupon, recipient_email, custom_note='', image_url=None, r
       </table>
     """ if selected_image else ""
 
+    safe_recipient_name = html_lib.escape(recipient_display_name, quote=True) if recipient_display_name else ''
+    safe_custom_note = sanitize_email_html(custom_note) if custom_note else ''
+
     note_html = f"""
       <div style="background: rgba(217,119,6,0.08); border: 1px solid rgba(217,119,6,0.3); padding: 16px; margin: 20px 0; color: #fbbf24; border-radius: 8px; font-size: 14px; line-height: 1.6; text-align: center;">
-        {custom_note}
+        {safe_custom_note}
       </div>
-    """ if custom_note else ""
+    """ if safe_custom_note else ""
 
     header_title_html = f"""
-      <h2 style="color: #f59e0b; text-align: center; margin-top: 0; font-size: 24px; letter-spacing: 2px; text-transform: uppercase; word-break: break-word;">{recipient_display_name}</h2>
+      <h2 style="color: #f59e0b; text-align: center; margin-top: 0; font-size: 24px; letter-spacing: 2px; text-transform: uppercase; word-break: break-word;">{safe_recipient_name}</h2>
       <hr style="border: 0; border-top: 1px solid rgba(217, 119, 6, 0.4); margin: 20px 0;" />
-    """ if recipient_display_name else ""
+    """ if safe_recipient_name else ""
 
     # Preheader invisible para vista previa en la bandeja de entrada
-    preheader_text = f"Invitación y beneficio exclusivo con código {coupon.code}" + (f" para {recipient_display_name}" if recipient_display_name else " para ti")
+    preheader_text = html_lib.escape(
+        f"Invitación con código {coupon.code}" + (f" para {recipient_display_name}" if recipient_display_name else " para ti"),
+        quote=True,
+    )
 
     html_content = f"""
     <!DOCTYPE html>
@@ -326,13 +341,10 @@ def send_coupon_email(coupon, recipient_email, custom_note='', image_url=None, r
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&display=swap');
-      </style>
     </head>
     <body style="background-color: #050505; margin: 0; padding: 30px 10px; -webkit-font-smoothing: antialiased;">
       <div style="display: none; font-size: 1px; color: #050505; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
-        {preheader_text} &nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+        {preheader_text}
       </div>
 
       <table width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -381,13 +393,15 @@ def send_coupon_email(coupon, recipient_email, custom_note='', image_url=None, r
     unique_message_id = f"<{uuid.uuid4()}@msambar.com>"
 
     try:
+        unsub_url = f"{settings.FRONTEND_URL.rstrip('/')}/ambar-te-escribe?unsubscribe={recipient_email}"
         msg = EmailMultiAlternatives(
             subject=subject,
             body=text_content,
-            from_email=settings.DEFAULT_FROM_EMAIL,
+            from_email=get_stream_from_email(STREAM_MARKETING),
             to=[recipient_email],
             headers={'Message-ID': unique_message_id}
         )
+        apply_stream_headers(msg, stream=STREAM_MARKETING, unsubscribe_url=unsub_url)
         msg.attach_alternative(html_minified, "text/html")
         if async_send:
             dispatch_email_async(msg)

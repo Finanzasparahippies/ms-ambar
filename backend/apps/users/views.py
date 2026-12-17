@@ -14,6 +14,12 @@ from django.utils.html import strip_tags
 from django.conf import settings
 from rest_framework_simplejwt.views import TokenObtainPairView
 from config.email_waterfall import dispatch_email_async
+from config.email_deliverability import (
+    STREAM_TRANSACTIONAL,
+    apply_stream_headers,
+    get_stream_from_email,
+    html_to_clean_text,
+)
 
 from apps.users.serializers import (
     UserRegisterSerializer,
@@ -82,17 +88,13 @@ class PasswordResetRequestView(APIView):
             # Build reset URL targeting the Next.js frontend
             reset_url = f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}&email={email}"
             
-            # Log to console for local developer testing
-            logger.info("=========================================")
-            logger.info(f"SOLICITUD DE RECUPERACIÓN DE CONTRASEÑA")
-            logger.info(f"Usuario: {user.email}")
-            logger.info(f"Enlace de reinicio: {reset_url}")
-            logger.info("=========================================")
-            print("\n=========================================")
-            print(f"SOLICITUD DE RECUPERACIÓN DE CONTRASEÑA")
-            print(f"Usuario: {user.email}")
-            print(f"Enlace de reinicio: {reset_url}")
-            print("=========================================\n")
+            # Log to console ONLY in local debug mode (never leak reset tokens in production logs)
+            if settings.DEBUG:
+                logger.info("=========================================")
+                logger.info("SOLICITUD DE RECUPERACIÓN DE CONTRASEÑA (DEBUG)")
+                logger.info(f"Usuario: {user.email}")
+                logger.info(f"Enlace de reinicio: {reset_url}")
+                logger.info("=========================================")
 
             # Try to send real email
             email_sent = False
@@ -103,14 +105,15 @@ class PasswordResetRequestView(APIView):
                     'frontend_url': settings.FRONTEND_URL,
                 }
                 html_content = render_to_string('users/emails/password_reset.html', context)
-                text_content = strip_tags(html_content)
+                text_content = html_to_clean_text(html_content)
 
                 email_msg = EmailMultiAlternatives(
                     subject="Restablece tu contraseña - Ms Ambar",
                     body=text_content,
-                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    from_email=get_stream_from_email(STREAM_TRANSACTIONAL),
                     to=[email],
                 )
+                apply_stream_headers(email_msg, stream=STREAM_TRANSACTIONAL)
                 email_msg.attach_alternative(html_content, "text/html")
                 dispatch_email_async(email_msg)
                 email_sent = True
