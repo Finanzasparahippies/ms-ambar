@@ -1,5 +1,8 @@
+import json
 import shutil
 import subprocess
+import urllib.parse
+import urllib.request
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
@@ -68,7 +71,20 @@ def query_dns_records(name: str, rtype: str = "TXT") -> list[str]:
         except Exception:
             return []
 
-    return []
+    # Pure-stdlib DNS-over-HTTPS fallback (works inside slim Python Docker containers without dig/nslookup/dnspython)
+    try:
+        url = f"https://cloudflare-dns.com/dns-query?name={urllib.parse.quote(name)}&type={urllib.parse.quote(rtype)}"
+        req = urllib.request.Request(url, headers={"Accept": "application/dns-json"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        results = []
+        for ans in payload.get("Answer", []):
+            data = str(ans.get("data", "")).strip()
+            if data:
+                results.append(data.strip('"'))
+        return results
+    except Exception:
+        return []
 
 
 class Command(BaseCommand):
