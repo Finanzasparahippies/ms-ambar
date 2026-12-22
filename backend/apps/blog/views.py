@@ -13,7 +13,7 @@ from django.utils import timezone
 from .models import Category, Post, NewsletterSubscriber, SESIdentityVerification, EmailCampaign, CampaignTemplateImage, MarketingList
 from .serializers import CategorySerializer, PostSerializer, NewsletterSubscriberSerializer, SESIdentityVerificationSerializer, EmailCampaignSerializer, CampaignTemplateImageSerializer, MarketingListSerializer
 from .utils import send_failover_email, set_brevo_quota_full
-from .email_security import HEX_COLOR_RE, is_light_hex, sanitize_email_html
+from .email_security import HEX_COLOR_RE, compute_contrast_ratio, is_light_hex, sanitize_email_html
 from config.email_waterfall import is_brevo_webhook_event_duplicate
 from config.email_deliverability import (
     STREAM_MARKETING,
@@ -807,8 +807,10 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     default_title_color = '#111113' if card_is_light else '#F4F6F0'
     default_footer_color = '#52525B' if card_is_light else 'rgba(244, 246, 240, 0.35)'
     
-    # Desktop defaults & overrides (always 100% full-width across all viewports)
-    card_max_width_desktop = '100%'
+    # Desktop defaults & overrides (readable centered container on desktop, 100% fluid on smaller viewports)
+    card_max_width_desktop = custom_styles.get('card_max_width_desktop', '640px') or '640px'
+    mso_width_match = re.match(r'^(\d+)px$', str(card_max_width_desktop).strip(), re.IGNORECASE)
+    mso_table_width = mso_width_match.group(1) if mso_width_match else '640'
     card_padding_desktop = custom_styles.get('card_padding_desktop', '32px 24px')
     title_font_size_desktop = custom_styles.get('title_font_size_desktop', '26px')
     body_font_size_desktop = custom_styles.get('body_font_size_desktop', '16px')
@@ -895,17 +897,35 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
 
     custom_styles = getattr(campaign, 'custom_styles', {}) or {}
     
-    # Title Styles
+    # Title Styles (with automatic WCAG contrast fallback when background is transparent)
     title_color = custom_styles.get('title_color') or default_title_color
     title_bg_color = custom_styles.get('title_bg_color', 'transparent')
     title_bg_image = custom_styles.get('title_bg_image', '')
+    if (not title_bg_color or title_bg_color == 'transparent') and not title_bg_image:
+        normalized_title_hex = title_color.strip() if isinstance(title_color, str) else ''
+        if normalized_title_hex.lower() == '#fff':
+            normalized_title_hex = '#FFFFFF'
+        if HEX_COLOR_RE.match(normalized_title_hex) and HEX_COLOR_RE.match(card_bg):
+            if compute_contrast_ratio(normalized_title_hex, card_bg) < 2.5:
+                logger.warning(
+                    f"[EMAIL CONTRAST FALLBACK] title_color={title_color} has low contrast against card_bg={card_bg}; using {default_title_color}."
+                )
+                title_color = default_title_color
     title_padding = custom_styles.get('title_padding', '0px')
     title_radius = custom_styles.get('title_radius', '0px')
     
-    # Body Styles
+    # Body Styles (with automatic WCAG contrast fallback when background is transparent)
     body_color = custom_styles.get('body_color', '') or text_color
     body_bg_color = custom_styles.get('body_bg_color', 'transparent')
     body_bg_image = custom_styles.get('body_bg_image', '')
+    if (not body_bg_color or body_bg_color == 'transparent') and not body_bg_image:
+        normalized_body_hex = body_color.strip() if isinstance(body_color, str) else ''
+        if HEX_COLOR_RE.match(normalized_body_hex) and HEX_COLOR_RE.match(card_bg):
+            if compute_contrast_ratio(normalized_body_hex, card_bg) < 2.5:
+                logger.warning(
+                    f"[EMAIL CONTRAST FALLBACK] body_color={body_color} has low contrast against card_bg={card_bg}; using {text_color}."
+                )
+                body_color = text_color
     body_padding = custom_styles.get('body_padding', '0px')
     body_radius = custom_styles.get('body_radius', '0px')
     
@@ -1024,10 +1044,51 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     unsubscribe_url = f"{settings.FRONTEND_URL}/ambar-te-escribe?unsubscribe={sub_email}"
     
     text_mode = custom_styles.get('text_mode', 'poem')
+    def _normalize_inline_images_and_rem(html_fragment):
+        if not html_fragment:
+            return ""
+        # Strip relative rem/em font-size declarations pasted from web UI (e.g. 0.75rem) so responsive CSS controls sizing
+        html_fragment = re.sub(
+            r'font-size\s*:\s*[\d.]+\s*r?em\s*;?',
+            '',
+            html_fragment,
+            flags=re.IGNORECASE,
+        )
+        # Clean empty style="" left behind
+        html_fragment = re.sub(r'\sstyle\s*=\s*["\']\s*["\']', '', html_fragment, flags=re.IGNORECASE)
+
+        # Ensure every inline <img> is responsive (max-width: 100%, height: auto, class="email-inline-img")
+        def _enhance_img(img_match):
+            attrs = img_match.group(1)
+            if 'email-inline-img' not in attrs:
+                if re.search(r'\bclass\s*=', attrs, re.IGNORECASE):
+                    attrs = re.sub(r'\bclass\s*=\s*(["\'])([^"\']*)\1', r'class=\1\2 email-inline-img\1', attrs, count=1, flags=re.IGNORECASE)
+                else:
+                    attrs += ' class="email-inline-img"'
+            style_m = re.search(r'\bstyle\s*=\s*(["\'])([^"\']*)\1', attrs, re.IGNORECASE)
+            if style_m:
+                quote_char = style_m.group(1)
+                existing = style_m.group(2).strip().rstrip(';')
+                additions = []
+                if 'max-width' not in existing.lower():
+                    additions.append('max-width: 100%')
+                if 'height' not in existing.lower():
+                    additions.append('height: auto')
+                if additions:
+                    new_style = (existing + '; ' if existing else '') + '; '.join(additions) + ';'
+                    attrs = attrs[:style_m.start()] + f'style={quote_char}{new_style}{quote_char}' + attrs[style_m.end():]
+            else:
+                attrs += ' style="max-width: 100%; height: auto; display: block; margin: 0 auto;"'
+            return f'<img{attrs}>'
+
+        return re.sub(r'<img\b([^>]*)>', _enhance_img, html_fragment, flags=re.IGNORECASE)
+
     def format_campaign_text_python(text, mode, alignment='center'):
         if not text:
             return ""
         
+        text = _normalize_inline_images_and_rem(text)
+
         # Si no hay etiquetas HTML de bloque, convertimos texto plano a párrafos
         if '<p' not in text.lower() and '<div' not in text.lower() and '<h' not in text.lower():
             paragraphs = re.split(r'\n\n+', text.replace('\r\n', '\n').replace('\r', '\n'))
@@ -1042,8 +1103,8 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
                     )
             return "".join(formatted_paragraphs)
         
-        # Si ya es HTML structured, procesamos sus etiquetas block
-        block_pattern = r'<(p|div|h2|h3|blockquote|ul|ol|li)\b([^>]*)>([\s\S]*?)<\/\1>'
+        # Si ya es HTML structured, procesamos sus etiquetas block (iterando de adentro hacia afuera para soportar bloques anidados)
+        block_pattern = r'<(p|div|h2|h3|blockquote|ul|ol|li)\b([^>]*)>((?:(?!<\1\b).)*?)<\/\1>'
         
         def replace_block(match):
             tag = match.group(1).lower()
@@ -1052,7 +1113,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
 
             # Preserve custom inline image/button blocks inserted inside the body
             if tag == 'div' and ('data-inline-block' in attrs.lower() or ('background-color' in content.lower() and '<a ' in content.lower())):
-                return match.group(0)
+                return f'<div data-inline-processed="1"{attrs}>{content}</div>'
             
             # Determinar alineación
             text_align = alignment
@@ -1068,7 +1129,6 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
             extra_style = ""
             existing_style_match = re.search(r'style\s*=\s*["\']([^"\']*)["\']', attrs, re.IGNORECASE)
             if not existing_style_match:
-                # Try single quotes
                 existing_style_match = re.search(r"style\s*=\s*[']([^']*)[']", attrs, re.IGNORECASE)
                 
             if existing_style_match:
@@ -1076,7 +1136,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
                 cleaned_styles = []
                 for s in styles:
                     s_clean = s.strip()
-                    if s_clean and not any(s_clean.startswith(prefix) for prefix in ('text-align', 'margin', 'line-height', 'font-family')):
+                    if s_clean and not any(s_clean.lower().startswith(prefix) for prefix in ('text-align', 'margin', 'line-height', 'font-family')):
                         cleaned_styles.append(s_clean)
                 extra_style = "; ".join(cleaned_styles)
                 if extra_style and not extra_style.endswith(';'):
@@ -1107,9 +1167,18 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
                 # Conservamos saltos de línea como <br/>
                 content = content.replace('\n', '<br/>')
                 
-            return f'<{tag} style="{inline_style.strip()}">{content}</{tag}>'
-            
-        return re.sub(block_pattern, replace_block, text, flags=re.IGNORECASE)
+            return f'<{tag} data-block-processed="1" style="{inline_style.strip()}">{content}</{tag}>'
+
+        # Evitar reprocesar etiquetas ya normalizadas en iteraciones sucesivas
+        unprocessed_pattern = r'<(p|div|h2|h3|blockquote|ul|ol|li)\b(?![^>]*data-(?:block|inline)-processed)([^>]*)>((?:(?!<\1\b).)*?)<\/\1>'
+        result = text
+        for _ in range(6):
+            updated = re.sub(unprocessed_pattern, replace_block, result, flags=re.IGNORECASE | re.DOTALL)
+            if updated == result:
+                break
+            result = updated
+        result = result.replace(' data-block-processed="1"', '').replace(' data-inline-processed="1"', '')
+        return result
 
     sanitized_poem_source = sanitize_email_html(campaign.poem_text or '')
     poem_paragraphs = format_campaign_text_python(sanitized_poem_source, text_mode, body_alignment_desktop)
@@ -1150,7 +1219,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     email_title_to_render = sanitize_email_html(getattr(campaign, 'email_title', '') or '')
     if not email_title_to_render:
         email_title_to_render = campaign.subject
-    email_title_to_render = make_urls_absolute(email_title_to_render)
+    email_title_to_render = _normalize_inline_images_and_rem(make_urls_absolute(email_title_to_render))
 
     email_snippet = getattr(campaign, 'snippet', '') or ''
     if not email_snippet:
@@ -1218,28 +1287,45 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
           @media only screen and (max-width: 768px) {{
             .email-card {{
               width: 100% !important;
-              min-width: 300px !important;
+              min-width: 0 !important;
               box-sizing: border-box !important;
+              padding: 0 !important;
+            }}
+            .email-card-inner {{
               padding: {card_padding_tablet} !important;
+              box-sizing: border-box !important;
             }}
-            .email-title-h2 {{
+            .email-title-h2,
+            .email-title-h2 div,
+            .email-title-h2 p {{
               font-size: {title_font_size_tablet} !important;
+              text-align: center !important;
             }}
-            .email-poem-text {{
+            .email-poem-text,
+            .email-poem-text p,
+            .email-poem-text div,
+            .email-poem-text li {{
               font-size: {body_font_size_tablet} !important;
               text-align: {body_alignment_tablet} !important;
+            }}
+            .email-poem-text img,
+            .email-inline-img {{
+              max-width: 100% !important;
+              height: auto !important;
             }}
             .email-cover-wrapper {{
               text-align: {image_align_tablet} !important;
             }}
             .email-cover-image {{
               width: {image_width_tablet} !important;
+              max-width: 100% !important;
+              height: auto !important;
             }}
             .email-cta-box {{
               text-align: {cta_alignment_tablet} !important;
             }}
             .email-body {{
-              padding: 0 !important;
+              padding: 8px 6px !important;
             }}
             .email-header {{
               margin-bottom: 24px !important;
@@ -1265,23 +1351,42 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
           @media only screen and (max-width: 480px) {{
             .email-card {{
               width: 100% !important;
-              min-width: 300px !important;
+              min-width: 0 !important;
               box-sizing: border-box !important;
+              padding: 0 !important;
+              border-radius: 16px !important;
+            }}
+            .email-card-inner {{
               padding: {card_padding_mobile} !important;
-              border-radius: 20px !important;
+              border-radius: 16px !important;
+              box-sizing: border-box !important;
             }}
-            .email-title-h2 {{
+            .email-title-h2,
+            .email-title-h2 div,
+            .email-title-h2 p {{
               font-size: {title_font_size_mobile} !important;
+              text-align: center !important;
             }}
-            .email-poem-text {{
+            .email-poem-text,
+            .email-poem-text p,
+            .email-poem-text div,
+            .email-poem-text li {{
               font-size: {body_font_size_mobile} !important;
               text-align: {body_alignment_mobile} !important;
+            }}
+            .email-poem-text img,
+            .email-inline-img {{
+              width: 100% !important;
+              max-width: 100% !important;
+              height: auto !important;
             }}
             .email-cover-wrapper {{
               text-align: {image_align_mobile} !important;
             }}
             .email-cover-image {{
               width: {image_width_mobile} !important;
+              max-width: 100% !important;
+              height: auto !important;
             }}
             .email-cta-box {{
               text-align: {cta_alignment_mobile} !important;
@@ -1299,13 +1404,13 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
               border-radius: {footer_radius_mobile} !important;
             }}
             .email-body {{
-              padding: 0 !important;
+              padding: 6px 4px !important;
             }}
           }}
           
           @media only screen and (max-width: 320px) {{
             .email-body {{
-              padding: 12px 0px !important;
+              padding: 4px 2px !important;
             }}
           }}
         </style>
@@ -1316,11 +1421,12 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
         </div>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{bg_color}" style="background-color: {bg_color}; width: 100%; margin: 0; padding: 0; border-collapse: collapse;">
           <tr>
-            <td align="center" bgcolor="{bg_color}" class="email-body" style="background-color: {bg_color}; padding: 12px 0; text-align: center;">
-              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 280px; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; border: {border_style}; border-radius: 20px; text-align: left; border-collapse: separate;">
+            <td align="center" bgcolor="{bg_color}" class="email-body" style="background-color: {bg_color}; padding: 16px 12px; text-align: center;">
+              <!--[if mso]><table role="presentation" width="{mso_table_width}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+              <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{card_bg}" style="max-width: {card_max_width_desktop}; width: 100%; min-width: 0; box-sizing: border-box; margin: 0 auto; background-color: {card_bg}; border: {border_style}; border-radius: 20px; text-align: left; border-collapse: separate;">
                 <tr>
                   <td {f'background="{bg_url}"' if bg_url else f'bgcolor="{card_bg}"'} style="background-color: {card_bg}; {bg_style} padding: 0; border-radius: 20px; text-align: left;">
-                    <div style="{overlay_style} padding: {card_padding_desktop}; border-radius: 20px;">
+                    <div class="email-card-inner" style="{overlay_style} padding: {card_padding_desktop}; border-radius: 20px; box-sizing: border-box;">
           
           <!-- Header/Logo -->
           <div class="email-header" style="text-align: center; margin-bottom: 32px;">
@@ -1363,6 +1469,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
                   </td>
                 </tr>
               </table>
+              <!--[if mso]></td></tr></table><![endif]-->
             </td>
           </tr>
         </table>

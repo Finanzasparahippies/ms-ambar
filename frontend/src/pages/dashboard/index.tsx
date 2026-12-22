@@ -212,9 +212,41 @@ const getHoverColor = (hex: string | null | undefined): string => {
 const formatCampaignText = (text: string, mode: 'poem' | 'letter', alignment: string = 'center') => {
   if (!text) return '';
 
+  // Strip pasted rem/em font-size declarations from web UI so responsive CSS controls sizing
+  let normalized = text
+    .replace(/font-size\s*:\s*[\d.]+\s*r?em\s*;?/gi, '')
+    .replace(/\sstyle\s*=\s*["']\s*["']/gi, '');
+
+  // Ensure inline images have responsive constraints
+  normalized = normalized.replace(/<img\b([^>]*)>/gi, (m, attrs) => {
+    let nextAttrs = attrs;
+    if (!/email-inline-img/i.test(nextAttrs)) {
+      if (/\bclass\s*=/i.test(nextAttrs)) {
+        nextAttrs = nextAttrs.replace(/\bclass\s*=\s*(["'])([^"']*)\1/i, 'class=$1$2 email-inline-img$1');
+      } else {
+        nextAttrs += ' class="email-inline-img"';
+      }
+    }
+    const styleMatch = nextAttrs.match(/\bstyle\s*=\s*(["'])([^"']*)\1/i);
+    if (styleMatch) {
+      const q = styleMatch[1];
+      const existing = styleMatch[2].trim().replace(/;$/, '');
+      const additions: string[] = [];
+      if (!/max-width/i.test(existing)) additions.push('max-width: 100%');
+      if (!/height/i.test(existing)) additions.push('height: auto');
+      if (additions.length > 0) {
+        const merged = (existing ? existing + '; ' : '') + additions.join('; ') + ';';
+        nextAttrs = nextAttrs.replace(styleMatch[0], `style=${q}${merged}${q}`);
+      }
+    } else {
+      nextAttrs += ' style="max-width: 100%; height: auto; display: block; margin: 0 auto;"';
+    }
+    return `<img${nextAttrs}>`;
+  });
+
   // Si no hay etiquetas HTML de bloque al inicio, formateamos como texto plano
-  if (!text.includes('<p') && !text.includes('<div') && !text.includes('<h')) {
-    const paragraphs = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split(/\n\n+/);
+  if (!normalized.includes('<p') && !normalized.includes('<div') && !normalized.includes('<h')) {
+    const paragraphs = normalized.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split(/\n\n+/);
     const marginBottom = mode === 'poem' ? '24px' : '16px';
     return paragraphs
       .map(p => {
@@ -228,9 +260,9 @@ const formatCampaignText = (text: string, mode: 'poem' | 'letter', alignment: st
   }
 
   // Procesamos etiquetas block del HTML conservando y ajustando sus formatos y alineación
-  const blockRegex = /<(p|div|h2|h3|blockquote|ul|ol|li)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+  const blockRegex = /<(p|div|h2|h3|blockquote|ul|ol|li)\b(?![^>]*data-inline-block)([^>]*)>([\s\S]*?)<\/\1>/gi;
 
-  return text.replace(blockRegex, (match, tag, attrs, content) => {
+  return normalized.replace(blockRegex, (match, tag, attrs, content) => {
     const t = tag.toLowerCase();
 
     // Determinar la alineación de este bloque específico
@@ -656,7 +688,7 @@ export default function AdminDashboard() {
   const [campFooterFontFamily, setCampFooterFontFamily] = useState('serif');
 
   // Custom Section Styles (Title, Body, Footer)
-  const [campTitleTextColor, setCampTitleTextColor] = useState('#ffffff');
+  const [campTitleTextColor, setCampTitleTextColor] = useState('');
   const [campTitleBgColor, setCampTitleBgColor] = useState('transparent');
   const [campTitleBgImage, setCampTitleBgImage] = useState('');
   const [campTitlePadding, setCampTitlePadding] = useState('0px');
@@ -680,7 +712,7 @@ export default function AdminDashboard() {
   // Responsive design states
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [isPreviewExpanded, setIsPreviewExpanded] = useState(false);
-  const [campCardMaxWidthDesktop, setCampCardMaxWidthDesktop] = useState('100%');
+  const [campCardMaxWidthDesktop, setCampCardMaxWidthDesktop] = useState('640px');
   const [campCardPaddingDesktop, setCampCardPaddingDesktop] = useState('40px');
   const [campCardPaddingTablet, setCampCardPaddingTablet] = useState('40px');
   const [campCardPaddingMobile, setCampCardPaddingMobile] = useState('16px');
@@ -808,6 +840,79 @@ export default function AdminDashboard() {
   const [clientProfile, setClientProfile] = useState<UserProfile | null>(null);
   const [clientActiveTab, setClientActiveTab] = useState<'tickets' | 'profile'>('tickets');
   const isSuperuser = currentUser?.is_superuser || clientProfile?.is_superuser || false;
+
+  const getActiveSectionFontSizePx = (): number => {
+    const raw =
+      editorActiveTab === 'title'
+        ? (previewViewport === 'mobile' ? campTitleFontSizeMobile : previewViewport === 'tablet' ? campTitleFontSizeTablet : campTitleFontSizeDesktop)
+        : (previewViewport === 'mobile' ? campBodyFontSizeMobile : previewViewport === 'tablet' ? campBodyFontSizeTablet : campBodyFontSizeDesktop);
+    const parsed = parseInt(String(raw || '16'), 10);
+    return Number.isFinite(parsed) ? parsed : 16;
+  };
+
+  const setActiveSectionFontSizePx = (nextPx: number) => {
+    const clamped = Math.max(10, Math.min(48, nextPx));
+    const value = `${clamped}px`;
+    if (editorActiveTab === 'title') {
+      if (previewViewport === 'mobile') setCampTitleFontSizeMobile(value);
+      else if (previewViewport === 'tablet') setCampTitleFontSizeTablet(value);
+      else setCampTitleFontSizeDesktop(value);
+    } else if (editorActiveTab === 'body') {
+      if (previewViewport === 'mobile') setCampBodyFontSizeMobile(value);
+      else if (previewViewport === 'tablet') setCampBodyFontSizeTablet(value);
+      else setCampBodyFontSizeDesktop(value);
+    }
+  };
+
+  const adjustEditorFontSize = (delta: number) => {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !campaignEditorRef.current) return;
+    const editor = campaignEditorRef.current;
+    editor.focus();
+    const selection = window.getSelection();
+
+    if (selection && selection.rangeCount > 0 && !selection.getRangeAt(0).collapsed) {
+      const range = selection.getRangeAt(0);
+      if (editor.contains(range.commonAncestorContainer)) {
+        // Detect current computed font size of selection start
+        const anchorEl =
+          range.startContainer.nodeType === Node.TEXT_NODE
+            ? range.startContainer.parentElement
+            : (range.startContainer as HTMLElement);
+        const computedPx = anchorEl ? parseFloat(window.getComputedStyle(anchorEl).fontSize || '16') : getActiveSectionFontSizePx();
+        const basePx = Number.isFinite(computedPx) ? Math.round(computedPx) : getActiveSectionFontSizePx();
+        const nextPx = Math.max(10, Math.min(48, basePx + delta));
+
+        const fragment = range.extractContents();
+        // Strip nested inline font-size on inner spans so the new size applies cleanly
+        fragment.querySelectorAll('span[style*="font-size"]').forEach((el) => {
+          (el as HTMLElement).style.fontSize = '';
+          if (!(el as HTMLElement).getAttribute('style')?.trim()) {
+            el.removeAttribute('style');
+          }
+        });
+
+        const span = document.createElement('span');
+        span.style.fontSize = `${nextPx}px`;
+        span.appendChild(fragment);
+        range.insertNode(span);
+
+        // Keep selection on the newly sized span so repeated A+/A- clicks step smoothly
+        const newRange = document.createRange();
+        newRange.selectNodeContents(span);
+        selection.removeAllRanges();
+        selection.addRange(newRange);
+
+        const html = editor.innerHTML;
+        if (editorActiveTab === 'body') setCampPoemText(html);
+        else if (editorActiveTab === 'title') setCampEmailTitle(html);
+        else if (editorActiveTab === 'footer') setCampFooterText(html);
+        return;
+      }
+    }
+
+    // No text selected: step the active section's responsive font size
+    setActiveSectionFontSizePx(getActiveSectionFontSizePx() + delta);
+  };
 
   const executeCommand = (command: string, value: string = '') => {
     if (typeof document !== 'undefined') {
@@ -1533,7 +1638,7 @@ export default function AdminDashboard() {
       setCampFontFamily(draft.campFontFamily ?? 'serif');
       setCampTitleFontFamily(draft.campTitleFontFamily ?? 'serif');
       setCampFooterFontFamily(draft.campFooterFontFamily ?? 'serif');
-      setCampTitleTextColor(draft.campTitleTextColor ?? '#ffffff');
+      setCampTitleTextColor(draft.campTitleTextColor ?? '');
       setCampTitleBgColor(draft.campTitleBgColor ?? 'transparent');
       setCampTitleBgImage(draft.campTitleBgImage ?? '');
       setCampTitlePadding(draft.campTitlePadding ?? '0px');
@@ -1659,7 +1764,7 @@ export default function AdminDashboard() {
     setCampCtaMarginTop('35px');
     setCampCtaMarginBottom('25px');
     setCampBodyAlignment('center');
-    setCampCardMaxWidthDesktop('680px');
+    setCampCardMaxWidthDesktop('640px');
     setCampCardPaddingDesktop('40px');
     setCampCardPaddingTablet('40px');
     setCampCardPaddingMobile('16px');
@@ -1683,7 +1788,7 @@ export default function AdminDashboard() {
     setCampFooterText('');
     setCampErrorMsg(null);
     setCampSuccessMsg(null);
-    setCampTitleTextColor('#ffffff');
+    setCampTitleTextColor('');
     setCampTitleBgColor('transparent');
     setCampTitleBgImage('');
     setCampTitlePadding('0px');
@@ -1780,7 +1885,7 @@ export default function AdminDashboard() {
     setCampCtaAlignment(styles.cta_alignment || 'center');
     setCampCtaMarginTop(styles.cta_margin_top || '35px');
     setCampCtaMarginBottom(styles.cta_margin_bottom || '25px');
-    setCampTitleTextColor(styles.title_color || '#ffffff');
+    setCampTitleTextColor(styles.title_color === '#ffffff' ? '' : (styles.title_color || ''));
     setCampTitleBgColor(styles.title_bg_color || 'transparent');
     setCampTitleBgImage(styles.title_bg_image || '');
     setCampTitlePadding(styles.title_padding || '0px');
@@ -1796,7 +1901,7 @@ export default function AdminDashboard() {
     setCampFooterBgImage(styles.footer_bg_image || '');
     setCampFooterPadding(styles.footer_padding || '0px');
     setCampFooterRadius(styles.footer_radius || '0px');
-    setCampCardMaxWidthDesktop(styles.card_max_width_desktop || '680px');
+    setCampCardMaxWidthDesktop(styles.card_max_width_desktop || '640px');
     setCampCardPaddingDesktop(styles.card_padding_desktop || '40px');
     setCampCardPaddingTablet(styles.card_padding_tablet || '40px');
     setCampCardPaddingMobile(styles.card_padding_mobile || '16px');
@@ -2075,7 +2180,7 @@ export default function AdminDashboard() {
       footer_bg_image: campFooterBgImage,
       footer_padding: campFooterPadding,
       footer_radius: campFooterRadius,
-      card_max_width_desktop: '100%',
+      card_max_width_desktop: campCardMaxWidthDesktop || '640px',
       card_padding_desktop: campCardPaddingDesktop,
       card_padding_tablet: campCardPaddingTablet,
       card_padding_mobile: campCardPaddingMobile,
@@ -7704,6 +7809,32 @@ export default function AdminDashboard() {
 
                               <div className="w-px h-6 bg-white/10 mx-1" />
 
+                              <div className="flex items-center bg-black/30 border border-white/10 rounded-lg overflow-hidden" title="Tamaño de Fuente (selección o sección activa)">
+                                <button
+                                  type="button"
+                                  onClick={() => adjustEditorFontSize(-2)}
+                                  aria-label="Reducir tamaño de fuente"
+                                  className="px-2 h-8 text-white/80 hover:text-amber-honey hover:bg-white/10 flex items-center justify-center text-[11px] font-black transition-colors"
+                                  title="Reducir tamaño de fuente (A-)"
+                                >
+                                  A-
+                                </button>
+                                <span className="px-1.5 text-[10px] font-mono font-bold text-amber-honey/90 select-none border-x border-white/10">
+                                  {getActiveSectionFontSizePx()}px
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => adjustEditorFontSize(2)}
+                                  aria-label="Aumentar tamaño de fuente"
+                                  className="px-2 h-8 text-white/80 hover:text-amber-honey hover:bg-white/10 flex items-center justify-center text-xs font-black transition-colors"
+                                  title="Aumentar tamaño de fuente (A+)"
+                                >
+                                  A+
+                                </button>
+                              </div>
+
+                              <div className="w-px h-6 bg-white/10 mx-1" />
+
                               <button
                                 type="button"
                                 onClick={() => executeCommand('insertUnorderedList')}
@@ -8220,11 +8351,17 @@ export default function AdminDashboard() {
                             <span className="text-[9px] text-amber-honey uppercase tracking-widest font-black block border-b border-white/5 pb-1">Configuración General de la Tarjeta</span>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
                               <div className="space-y-1">
-                                <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Ancho del Correo</label>
-                                <div className="w-full bg-amber-honey/10 border border-amber-honey/30 rounded-xl px-3 py-2 text-xs text-amber-honey font-bold flex items-center justify-between">
-                                  <span>Automático (100% Máximo)</span>
-                                  <span className="text-[9px] uppercase tracking-wider opacity-80">Responsive</span>
-                                </div>
+                                <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Ancho Máximo (Escritorio)</label>
+                                <select
+                                  value={campCardMaxWidthDesktop}
+                                  onChange={e => setCampCardMaxWidthDesktop(e.target.value)}
+                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                >
+                                  <option value="600px">Clásico Compacto (600px)</option>
+                                  <option value="640px">Estándar Newsletter (640px)</option>
+                                  <option value="720px">Editorial Amplio (720px)</option>
+                                  <option value="100%">Ancho Completo (100%)</option>
+                                </select>
                               </div>
                               <div className="space-y-1">
                                 <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">
@@ -9201,9 +9338,9 @@ export default function AdminDashboard() {
                             }}
                           >
                             <div style={{
-                              maxWidth: '100%',
+                              maxWidth: previewViewport === 'desktop' ? (campCardMaxWidthDesktop || '640px') : '100%',
                               width: '100%',
-                              minWidth: '280px',
+                              minWidth: 0,
                               boxSizing: 'border-box',
                               margin: '0 auto',
                               backgroundColor: activeCardBg,
@@ -9688,8 +9825,8 @@ export default function AdminDashboard() {
                           }}>
                             <div style={{
                               width: modalPreviewViewport === 'mobile' ? '375px' : modalPreviewViewport === 'tablet' ? '768px' : '100%',
-                              maxWidth: '100%',
-                              minWidth: '300px',
+                              maxWidth: modalPreviewViewport === 'desktop' ? (styles.card_max_width_desktop || '640px') : '100%',
+                              minWidth: 0,
                               boxSizing: 'border-box',
                               margin: '0 auto',
                               backgroundColor: modalCardBg,
@@ -9796,7 +9933,7 @@ export default function AdminDashboard() {
                                 boxSizing: 'border-box'
                               }}>
                                 {previewCampaign.email_title ? (
-                                  <span dangerouslySetInnerHTML={{ __html: previewCampaign.email_title }} />
+                                  <span dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(previewCampaign.email_title) }} />
                                 ) : (
                                   previewCampaign.subject
                                 )}
@@ -9822,7 +9959,7 @@ export default function AdminDashboard() {
                                 boxSizing: 'border-box',
                                 marginBottom: '30px'
                               }}>
-                                <div dangerouslySetInnerHTML={{ __html: formatCampaignText(previewCampaign.poem_text, styles.text_mode || 'poem', activeBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>' }} />
+                                <div dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(formatCampaignText(previewCampaign.poem_text, styles.text_mode || 'poem', activeBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>') }} />
                               </div>
 
                               {/* Dynamic CTA Buttons */}
@@ -9916,7 +10053,7 @@ export default function AdminDashboard() {
                                 boxSizing: 'border-box'
                               }}>
                                 {previewCampaign.footer_text ? (
-                                  <div style={{ margin: '0 0 8px 0' }} dangerouslySetInnerHTML={{ __html: previewCampaign.footer_text }} />
+                                  <div style={{ margin: '0 0 8px 0' }} dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(previewCampaign.footer_text) }} />
                                 ) : (
                                   <p style={{ margin: '0 0 8px 0' }}>Recibiste este correo porque eres parte del club de Ms Ambar.</p>
                                 )}

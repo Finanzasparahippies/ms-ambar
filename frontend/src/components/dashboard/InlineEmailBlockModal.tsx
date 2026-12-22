@@ -17,6 +17,19 @@ const BUTTON_PRESETS = [
   { label: 'Esmeralda', bg: '#10B981', text: '#06281E' },
 ];
 
+const sanitizeSafeUrl = (raw: string, fallback = ''): string => {
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:') || lower.startsWith('data:')) {
+    return fallback;
+  }
+  if (trimmed.startsWith('/') || trimmed.startsWith('#') || /^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)) {
+    return trimmed;
+  }
+  return `https://${trimmed}`;
+};
+
 export const InlineEmailBlockModal: React.FC<InlineEmailBlockModalProps> = ({
   mode,
   templateImages,
@@ -45,27 +58,28 @@ export const InlineEmailBlockModal: React.FC<InlineEmailBlockModalProps> = ({
 
   const handleInsertImage = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanedUrl = imgUrl.trim();
+    const cleanedUrl = sanitizeSafeUrl(imgUrl);
     if (!cleanedUrl) return;
-    const safeAlt = (imgAlt || 'Imagen Ms Ambar').replace(/"/g, '&quot;');
+    const safeAlt = (imgAlt || 'Imagen Ms Ambar').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeLink = imgLink.trim() ? sanitizeSafeUrl(imgLink, '') : '';
     const marginStyle =
       imgAlign === 'center' ? '0 auto' : imgAlign === 'right' ? '0 0 0 auto' : '0 auto 0 0';
-    const imgTag = `<img src="${cleanedUrl}" alt="${safeAlt}" style="width:${imgWidth}; max-width:100%; height:auto; border-radius:${imgRadius}; display:block; margin:${marginStyle}; border:1px solid rgba(255,255,255,0.08);" />`;
-    const inner = imgLink.trim()
-      ? `<a href="${imgLink.trim()}" target="_blank" rel="noopener noreferrer" style="text-decoration:none; display:block;">${imgTag}</a>`
+    const imgTag = `<img class="email-inline-img" src="${cleanedUrl}" alt="${safeAlt}" style="width:${imgWidth}; max-width:100%; height:auto; border-radius:${imgRadius}; display:block; margin:${marginStyle}; border:1px solid rgba(255,255,255,0.08);" />`;
+    const inner = safeLink
+      ? `<a href="${safeLink}" target="_blank" rel="noopener noreferrer" style="text-decoration:none; display:block;">${imgTag}</a>`
       : imgTag;
-    const blockHtml = `<div data-inline-block="true" style="text-align:${imgAlign}; margin:18px 0; width:100%;">${inner}</div><p><br/></p>`;
+    const blockHtml = `<div data-inline-block="true" style="text-align:${imgAlign}; margin:18px 0; width:100%; max-width:100%; box-sizing:border-box;">${inner}</div><p><br/></p>`;
     onInsertHtml(blockHtml);
     onClose();
   };
 
   const handleInsertButton = (e: React.FormEvent) => {
     e.preventDefault();
-    const text = btnText.trim() || 'Ver Más';
-    const href = btnUrl.trim() || '#';
+    const text = (btnText.trim() || 'Ver Más').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const href = sanitizeSafeUrl(btnUrl, '#');
     const displayStyle = btnFullWidth ? 'block' : 'inline-block';
     const widthStyle = btnFullWidth ? 'width:100%; box-sizing:border-box;' : '';
-    const blockHtml = `<div data-inline-block="true" style="text-align:${btnAlign}; margin:22px 0; width:100%;"><a href="${href}" target="_blank" rel="noopener noreferrer" style="display:${displayStyle}; ${widthStyle} background-color:${btnBg}; color:${btnColor}; padding:14px 28px; border-radius:${btnRadius}; font-size:13px; font-weight:800; text-decoration:none; text-transform:uppercase; letter-spacing:1.2px; text-align:center; box-shadow:0 6px 18px rgba(0,0,0,0.22);">${text}</a></div><p><br/></p>`;
+    const blockHtml = `<div data-inline-block="true" style="text-align:${btnAlign}; margin:22px 0; width:100%; max-width:100%; box-sizing:border-box;"><a href="${href}" target="_blank" rel="noopener noreferrer" style="display:${displayStyle}; ${widthStyle} background-color:${btnBg}; color:${btnColor}; padding:14px 28px; border-radius:${btnRadius}; font-size:13px; font-weight:800; text-decoration:none; text-transform:uppercase; letter-spacing:1.2px; text-align:center; box-shadow:0 6px 18px rgba(0,0,0,0.22);">${text}</a></div><p><br/></p>`;
     onInsertHtml(blockHtml);
     onClose();
   };
