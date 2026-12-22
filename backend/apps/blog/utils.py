@@ -151,7 +151,7 @@ def send_mail_waterfall(
         ses_from = resolved_from or getattr(settings, 'SES_DEFAULT_FROM_EMAIL', settings.DEFAULT_FROM_EMAIL)
 
         # 2A: boto3 SES v2 API (preferred in production)
-        if boto3 and aws_key and aws_secret and not getattr(settings, 'TESTING', False):
+        if boto3 and aws_key and aws_secret:
             try:
                 ses_client = boto3.client(
                     'sesv2',

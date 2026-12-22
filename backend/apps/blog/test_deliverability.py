@@ -62,7 +62,7 @@ class EmailDeliverabilityTests(TestCase):
             MARKETING_FROM_EMAIL="Ms Ambar <hola@msambar.com>\r\nBcc: evil@attacker.com",
         ):
             resolved = get_stream_from_email(STREAM_MARKETING)
-            self.assertEqual(resolved, "Ms Ambar <hola@msambar.com>Bcc: evil@attacker.com")
+            self.assertEqual(resolved, "Ms Ambar <hola@msambar.com> Bcc: evil@attacker.com")
             self.assertNotIn("\r", resolved)
             self.assertNotIn("\n", resolved)
 
