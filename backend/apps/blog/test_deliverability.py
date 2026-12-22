@@ -56,6 +56,22 @@ class EmailDeliverabilityTests(TestCase):
         self.assertEqual(mkt_msg.extra_headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click")
         self.assertEqual(mkt_msg.extra_headers["X-Email-Stream"], STREAM_MARKETING)
 
+    def test_default_marketing_stream_uses_hola_sender_and_sanitizes_crlf(self):
+        with override_settings(
+            DEFAULT_FROM_EMAIL="Ms Ambar <hola@msambar.com>",
+            MARKETING_FROM_EMAIL="Ms Ambar <hola@msambar.com>\r\nBcc: evil@attacker.com",
+        ):
+            resolved = get_stream_from_email(STREAM_MARKETING)
+            self.assertEqual(resolved, "Ms Ambar <hola@msambar.com>Bcc: evil@attacker.com")
+            self.assertNotIn("\r", resolved)
+            self.assertNotIn("\n", resolved)
+
+        with override_settings(
+            DEFAULT_FROM_EMAIL="Ms Ambar <hola@msambar.com>",
+            MARKETING_FROM_EMAIL="Ms Ambar <hola@msambar.com>",
+        ):
+            self.assertEqual(get_stream_from_email(STREAM_MARKETING), "Ms Ambar <hola@msambar.com>")
+
     def test_crlf_header_injection_is_stripped(self):
         dirty_subject = "Hola\r\nBcc: attacker@evil.com\nX-Evil: 1"
         self.assertNotIn("\r", sanitize_header_value(dirty_subject))

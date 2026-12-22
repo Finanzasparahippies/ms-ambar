@@ -86,18 +86,13 @@ def is_aligned_sender(from_email: str) -> bool:
 
 
 def get_stream_from_email(stream: str = STREAM_TRANSACTIONAL) -> str:
-    """Return the dedicated From address for the given stream."""
+    """Return the dedicated, header-sanitized From address for the given stream."""
+    default_from = getattr(settings, "DEFAULT_FROM_EMAIL", "Ms. Ambar <hola@msambar.com>")
     if stream == STREAM_MARKETING:
-        return getattr(
-            settings,
-            "MARKETING_FROM_EMAIL",
-            getattr(settings, "DEFAULT_FROM_EMAIL", "Ms Ambar <noticias@msambar.com>"),
-        )
-    return getattr(
-        settings,
-        "TRANSACTIONAL_FROM_EMAIL",
-        getattr(settings, "DEFAULT_FROM_EMAIL", "Ms Ambar <hola@msambar.com>"),
-    )
+        raw_from = getattr(settings, "MARKETING_FROM_EMAIL", default_from) or default_from
+    else:
+        raw_from = getattr(settings, "TRANSACTIONAL_FROM_EMAIL", default_from) or default_from
+    return sanitize_header_value(raw_from) or "Ms. Ambar <hola@msambar.com>"
 
 
 def html_to_clean_text(html_content: str) -> str:

@@ -264,7 +264,7 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Ms Ambar <hola@msambar.com>")
 EMAIL_DOMAIN = env("EMAIL_DOMAIN", default="msambar.com")
 TRANSACTIONAL_FROM_EMAIL = env("TRANSACTIONAL_FROM_EMAIL", default=DEFAULT_FROM_EMAIL)
-MARKETING_FROM_EMAIL = env("MARKETING_FROM_EMAIL", default="Ms Ambar <noticias@msambar.com>")
+MARKETING_FROM_EMAIL = env("MARKETING_FROM_EMAIL", default=DEFAULT_FROM_EMAIL)
 DEFAULT_REPLY_TO_EMAIL = env("DEFAULT_REPLY_TO_EMAIL", default="hola@msambar.com")
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=8)
 
