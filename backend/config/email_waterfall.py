@@ -157,18 +157,30 @@ def is_brevo_webhook_event_duplicate(event_id: str, ttl_seconds: int = 86400) ->
     return not is_new
 
 
+def _ses_config_fingerprint() -> str:
+    """Short fingerprint of active SES region/user so .env changes auto-reset the circuit."""
+    import hashlib
+    raw = "|".join([
+        str(getattr(settings, 'AWS_REGION_NAME', '') or ''),
+        str(getattr(settings, 'AWS_ACCESS_KEY_ID', '') or '')[:8],
+        str(getattr(settings, 'SES_EMAIL_HOST', '') or ''),
+        str(getattr(settings, 'SES_EMAIL_HOST_USER', '') or ''),
+    ])
+    return hashlib.sha256(raw.encode('utf-8')).hexdigest()[:10]
+
+
 def is_ses_circuit_open(sub_provider: str) -> bool:
     """Return True if SES sub-provider ('v2' or 'smtp') is temporarily tripped due to config/auth error."""
     if getattr(settings, 'TESTING', False):
         return False
-    return bool(cache.get(f"ses:circuit_open:{sub_provider}"))
+    return bool(cache.get(f"ses:circuit_open:{sub_provider}:{_ses_config_fingerprint()}"))
 
 
 def trip_ses_circuit(sub_provider: str, reason: str = "", ttl_seconds: int = 300) -> None:
     """Open SES sub-provider circuit briefly on permanent auth/identity errors to avoid per-recipient latency."""
     if getattr(settings, 'TESTING', False):
         return
-    key = f"ses:circuit_open:{sub_provider}"
+    key = f"ses:circuit_open:{sub_provider}:{_ses_config_fingerprint()}"
     if cache.add(key, 1, timeout=ttl_seconds):
         logger.warning(
             f"[WATERFALL] [SES CIRCUIT OPEN] provider=aws_ses_{sub_provider} ttl={ttl_seconds}s reason={reason[:180]}"

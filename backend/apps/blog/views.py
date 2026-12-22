@@ -1594,6 +1594,12 @@ def send_campaign_emails(campaign, base_url=None, only_pending=True):
                 logger.error(
                     f"[CAMPAIGN DISPATCH] campaign={campaign.id} recipient_failed error={last_err_msg}"
                 )
+                err_lower = last_err_msg.lower()
+                if any(m in err_lower for m in ('5.4.6', 'unusual sending activity', 'daily user sending quota exceeded', 'rate limit')):
+                    logger.warning(
+                        f"[CAMPAIGN DISPATCH] campaign={campaign.id} aborted early due to global provider rate-limit/block."
+                    )
+                    break
 
         if failed_count == 0 and sent_count > 0:
             campaign.sent_at = timezone.now()
