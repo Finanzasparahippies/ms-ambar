@@ -1206,14 +1206,18 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
         pattern_href = r'(href=["\'])(https?://[^/]+)/media/'
         text = re.sub(pattern_href, rf'\1{api_url}/media/', text)
         
-        # background url() replacement
+        # background url() replacement (including HTML-escaped &#x27; / &quot; from sanitize_email_html)
         text = text.replace("url('/media/", f"url('{api_url}/media/")
+        text = text.replace("url(&#x27;/media/", f"url(&#x27;{api_url}/media/")
         text = text.replace('url("/media/', f'url("{api_url}/media/')
+        text = text.replace('url(&quot;/media/', f'url(&quot;{api_url}/media/')
         text = text.replace("url(/media/", f"url({api_url}/media/")
         text = text.replace("url('media/", f"url('{api_url}/media/")
+        text = text.replace("url(&#x27;media/", f"url(&#x27;{api_url}/media/")
         text = text.replace('url("media/', f'url("{api_url}/media/')
+        text = text.replace('url(&quot;media/', f'url(&quot;{api_url}/media/')
         text = text.replace("url(media/", f"url({api_url}/media/")
-        pattern_url = r'(url\([\'"]?)(https?://[^/)]+)/media/'
+        pattern_url = r'(url\((?:&#x27;|&quot;|[\'"])?)(https?://[^/)]+)/media/'
         text = re.sub(pattern_url, rf'\1{api_url}/media/', text)
         return text
 

@@ -749,7 +749,7 @@ class BlogAppTests(APITestCase):
         self.assertIn('src="http://dynamic-host:3080/media/uploads/img.png"', html)
         
         # Verify rich text background: url() is resolved with base_url
-        self.assertIn("url('http://dynamic-host:3080/media/styles/bg.png')", html)
+        self.assertIn("http://dynamic-host:3080/media/styles/bg.png", html)
 
     def test_marketing_list_creation_on_event_save(self):
         """Verify that saving an Event automatically creates its associated MarketingList."""
