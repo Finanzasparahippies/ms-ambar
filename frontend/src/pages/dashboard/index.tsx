@@ -757,6 +757,12 @@ export default function AdminDashboard() {
   const [previewCampaign, setPreviewCampaign] = useState<Campaign | null>(null);
   const [sendingCampaignId, setSendingCampaignId] = useState<number | null>(null);
   const [testingCampaignId, setTestingCampaignId] = useState<number | null>(null);
+  const [scheduleModalCampaign, setScheduleModalCampaign] = useState<Campaign | null>(null);
+  const [scheduleDateTimeLocal, setScheduleDateTimeLocal] = useState('');
+  const [scheduleTimezone, setScheduleTimezone] = useState('America/Mexico_City');
+  const [schedulingLoading, setSchedulingLoading] = useState(false);
+  const [scheduleErrorMsg, setScheduleErrorMsg] = useState<string | null>(null);
+  const [openScheduleAfterSave, setOpenScheduleAfterSave] = useState(false);
   const [inlineBlockModalMode, setInlineBlockModalMode] = useState<'image' | 'button' | null>(null);
   const [selectedInlineImg, setSelectedInlineImg] = useState<HTMLImageElement | null>(null);
 
@@ -2335,16 +2341,19 @@ export default function AdminDashboard() {
     formData.append('custom_styles', JSON.stringify(customStyles));
 
     try {
+      let savedCampaign: Campaign | null = null;
       if (campId) {
         const patchRes = await axios.patch(`${API_URL}/blog/campaigns/${campId}/`, formData, { headers });
         setCampSuccessMsg('¡Campaña de correos actualizada con éxito!');
         if (patchRes.data && patchRes.data.id) {
+          savedCampaign = patchRes.data;
           setCampaigns(prev => prev.map(c => c.id === patchRes.data.id ? patchRes.data : c));
         }
       } else {
         const postRes = await axios.post(`${API_URL}/blog/campaigns/`, formData, { headers });
         setCampSuccessMsg('¡Campaña de correos creada con éxito!');
         if (postRes.data && postRes.data.id) {
+          savedCampaign = postRes.data;
           setCampaigns(prev => [postRes.data, ...prev]);
         }
       }
@@ -2352,7 +2361,12 @@ export default function AdminDashboard() {
       localStorage.removeItem('ms_ambar_campaign_draft');
       setHasDraft(false);
       fetchTabData('campaigns');
+      if (openScheduleAfterSave && savedCampaign) {
+        setOpenScheduleAfterSave(false);
+        openScheduleModal(savedCampaign);
+      }
     } catch (err: any) {
+      setOpenScheduleAfterSave(false);
       console.error(err);
       if (err.response?.status === 401) {
         // Token invalid or expired – redirect to login
@@ -2417,6 +2431,101 @@ export default function AdminDashboard() {
       showAlert(err.response?.data?.error || 'Error al enviar la campaña.', "Error de Envío", "error");
     } finally {
       setSendingCampaignId(null);
+    }
+  };
+
+  const toLocalDateTimeInput = (date: Date) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
+  const openScheduleModal = (campaign: Campaign) => {
+    const detectedTz = typeof Intl !== 'undefined'
+      ? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Mexico_City')
+      : 'America/Mexico_City';
+    setScheduleTimezone(campaign.scheduled_timezone || detectedTz);
+    if (campaign.scheduled_at) {
+      setScheduleDateTimeLocal(toLocalDateTimeInput(new Date(campaign.scheduled_at)));
+    } else {
+      const inOneHour = new Date(Date.now() + 60 * 60 * 1000);
+      setScheduleDateTimeLocal(toLocalDateTimeInput(inOneHour));
+    }
+    setScheduleErrorMsg(null);
+    setScheduleModalCampaign(campaign);
+  };
+
+  const applySchedulePreset = (preset: 'in_1h' | 'tomorrow_9am') => {
+    const now = new Date();
+    if (preset === 'in_1h') {
+      setScheduleDateTimeLocal(toLocalDateTimeInput(new Date(now.getTime() + 60 * 60 * 1000)));
+    } else {
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0, 0);
+      setScheduleDateTimeLocal(toLocalDateTimeInput(tomorrow));
+    }
+    setScheduleErrorMsg(null);
+  };
+
+  const handleScheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scheduleModalCampaign) return;
+    if (!scheduleDateTimeLocal) {
+      setScheduleErrorMsg('Selecciona una fecha y hora válida.');
+      return;
+    }
+    const localDate = new Date(scheduleDateTimeLocal);
+    if (isNaN(localDate.getTime()) || localDate.getTime() <= Date.now() + 10_000) {
+      setScheduleErrorMsg('La fecha y hora programada debe ser en el futuro.');
+      return;
+    }
+
+    setSchedulingLoading(true);
+    setScheduleErrorMsg(null);
+    const token = localStorage.getItem('token');
+    const headers = { Authorization: `Bearer ${token}` };
+    const isReschedule = scheduleModalCampaign.status === 'SCHEDULED';
+    const payload = {
+      scheduled_at: localDate.toISOString(),
+      scheduled_timezone: scheduleTimezone,
+    };
+
+    try {
+      const res = isReschedule
+        ? await axios.patch(`${API_URL}/blog/campaigns/${scheduleModalCampaign.id}/reschedule/`, payload, { headers })
+        : await axios.post(`${API_URL}/blog/campaigns/${scheduleModalCampaign.id}/schedule/`, payload, { headers });
+      if (res.data?.id) {
+        setCampaigns(prev => prev.map(c => (c.id === res.data.id ? res.data : c)));
+      }
+      showToast.success(isReschedule ? 'Envío reprogramado con éxito.' : 'Envío programado con éxito.');
+      setScheduleModalCampaign(null);
+      fetchTabData('campaigns');
+    } catch (err: any) {
+      console.error('Error scheduling campaign:', err);
+      const msg = err.response?.data?.error || 'No se pudo programar el envío.';
+      setScheduleErrorMsg(msg);
+      showToast.error(msg);
+    } finally {
+      setSchedulingLoading(false);
+    }
+  };
+
+  const handleCancelSchedule = async (campaign: Campaign) => {
+    const confirmed = await showConfirm(
+      `¿Cancelar el envío programado de "${campaign.subject}"? Volverá a estado Borrador.`,
+      'Cancelar Programación'
+    );
+    if (!confirmed) return;
+    const token = localStorage.getItem('token');
+    const headers = { Authorization: `Bearer ${token}` };
+    try {
+      const res = await axios.post(`${API_URL}/blog/campaigns/${campaign.id}/cancel-schedule/`, {}, { headers });
+      if (res.data?.id) {
+        setCampaigns(prev => prev.map(c => (c.id === res.data.id ? res.data : c)));
+      }
+      showToast.success('Programación cancelada. La campaña volvió a Borrador.');
+      fetchTabData('campaigns');
+    } catch (err: any) {
+      console.error('Error cancelling schedule:', err);
+      showAlert(err.response?.data?.error || 'No se pudo cancelar la programación.', 'Error', 'error');
     }
   };
 
@@ -6677,6 +6786,19 @@ export default function AdminDashboard() {
                                 </span>
 
                                 {c.is_sent ? (
+                                {c.status === 'SCHEDULED' ? (
+                                  <span className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest flex items-center gap-1">
+                                    <Clock size={9} /> Programado
+                                  </span>
+                                ) : c.status === 'PROCESSING' ? (
+                                  <span className="bg-amber-honey/20 border border-amber-honey/40 text-amber-honey px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest animate-pulse">
+                                    Enviando...
+                                  </span>
+                                ) : c.status === 'FAILED' ? (
+                                  <span className="bg-red-500/15 border border-red-500/30 text-red-400 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest">
+                                    Fallido
+                                  </span>
+                                ) : c.is_sent || c.status === 'SENT' ? (
                                   <span className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest">
                                     Enviada
                                   </span>
@@ -6692,6 +6814,16 @@ export default function AdminDashboard() {
                                 <p className="text-[9px] text-[#F4F6F0]/50 font-bold uppercase tracking-widest mt-1">
                                   Creado: {new Date(c.created_at).toLocaleDateString('es-MX')}
                                 </p>
+                                {c.status === 'SCHEDULED' && c.scheduled_at && (
+                                  <p className="text-[9px] text-cyan-300 font-bold uppercase tracking-wider font-mono mt-0.5">
+                                    Programado: {new Date(c.scheduled_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })} ({c.scheduled_timezone || 'Local'})
+                                  </p>
+                                )}
+                                {c.status === 'FAILED' && c.last_error && (
+                                  <p className="text-[9px] text-red-400/90 font-medium mt-1 line-clamp-2">
+                                    Error: {c.last_error}
+                                  </p>
+                                )}
                                 {c.is_sent && c.sent_at && (
                                   <p className="text-[9px] text-emerald-400 font-bold uppercase tracking-widest font-mono">
                                     Enviado: {new Date(c.sent_at).toLocaleDateString('es-MX')}
@@ -6736,7 +6868,8 @@ export default function AdminDashboard() {
 
                               <button
                                 onClick={() => openCampaignEditModal(c)}
-                                className="w-10 h-10 bg-white/5 hover:bg-amber-honey/10 border border-white/10 hover:border-amber-honey/30 rounded-xl flex items-center justify-center text-[#F4F6F0]/60 hover:text-amber-honey transition-all"
+                                disabled={c.status === 'PROCESSING'}
+                                className="w-10 h-10 bg-white/5 hover:bg-amber-honey/10 border border-white/10 hover:border-amber-honey/30 rounded-xl flex items-center justify-center text-[#F4F6F0]/60 hover:text-amber-honey transition-all disabled:opacity-40"
                                 title="Editar campaña"
                               >
                                 <Edit2 size={12} />
@@ -6750,17 +6883,46 @@ export default function AdminDashboard() {
                                 <Copy size={12} />
                               </button>
 
-                              <button
-                                onClick={() => handleCampaignSend(c.id, Boolean(c.is_sent))}
-                                disabled={sendingCampaignId === c.id}
-                                className={`flex-1 py-2 px-3 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1 shadow-lg ${
-                                  c.is_sent
-                                    ? 'bg-white/10 hover:bg-amber-honey hover:text-black text-amber-honey border border-amber-honey/30'
-                                    : 'bg-amber-honey hover:bg-amber-gold text-black shadow-amber-honey/15'
-                                }`}
-                              >
-                                {sendingCampaignId === c.id ? 'Enviando...' : c.is_sent ? '↻ Reenviar' : '🚀 Enviar'}
-                              </button>
+                              {c.status === 'SCHEDULED' ? (
+                                <>
+                                  <button
+                                    onClick={() => openScheduleModal(c)}
+                                    className="flex-1 py-2 px-3 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 rounded-xl text-[9px] font-black uppercase tracking-widest text-cyan-200 transition-all flex items-center justify-center gap-1"
+                                  >
+                                    <Clock size={11} /> Reprogramar
+                                  </button>
+                                  <button
+                                    onClick={() => handleCancelSchedule(c)}
+                                    className="py-2 px-3 bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 rounded-xl text-[9px] font-black uppercase tracking-widest text-red-300 transition-all"
+                                    title="Cancelar programación"
+                                  >
+                                    Cancelar prog.
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  {!c.is_sent && c.status !== 'PROCESSING' && (
+                                    <button
+                                      onClick={() => openScheduleModal(c)}
+                                      className="py-2 px-3 bg-white/5 hover:bg-cyan-500/15 border border-white/10 hover:border-cyan-500/30 rounded-xl text-[9px] font-black uppercase tracking-widest text-cyan-200 transition-all flex items-center justify-center gap-1"
+                                      title="Programar envío"
+                                    >
+                                      <Clock size={11} /> Programar
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handleCampaignSend(c.id, Boolean(c.is_sent))}
+                                    disabled={sendingCampaignId === c.id || c.status === 'PROCESSING'}
+                                    className={`flex-1 py-2 px-3 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1 shadow-lg disabled:opacity-50 ${
+                                      c.is_sent
+                                        ? 'bg-white/10 hover:bg-amber-honey hover:text-black text-amber-honey border border-amber-honey/30'
+                                        : 'bg-amber-honey hover:bg-amber-gold text-black shadow-amber-honey/15'
+                                    }`}
+                                  >
+                                    {sendingCampaignId === c.id || c.status === 'PROCESSING' ? 'Enviando...' : c.is_sent ? '↻ Reenviar' : '🚀 Enviar'}
+                                  </button>
+                                </>
+                              )}
                               <button
                                 onClick={() => handleCampaignDelete(c.id, c.subject)}
                                 className="w-10 h-10 bg-white/5 hover:bg-red-500/10 border border-white/10 hover:border-red-500/30 rounded-xl flex items-center justify-center text-[#F4F6F0]/40 hover:text-red-400 transition-all"
@@ -8825,129 +8987,6 @@ export default function AdminDashboard() {
                                   <select
                                     value={
                                       previewViewport === 'desktop' ? campFooterPadding :
-                                        previewViewport === 'tablet' ? campFooterPaddingTablet :
-                                          campFooterPaddingMobile
-                                    }
-                                    onChange={e => {
-                                      if (previewViewport === 'desktop') setCampFooterPadding(e.target.value);
-                                      else if (previewViewport === 'tablet') setCampFooterPaddingTablet(e.target.value);
-                                      else setCampFooterPaddingMobile(e.target.value);
-                                    }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                  >
-                                    <option value="0px">Ninguno (0px)</option>
-                                    <option value="10px">Sutil (10px)</option>
-                                    <option value="20px">Mediano (20px)</option>
-                                    <option value="30px">Grande (30px)</option>
-                                  </select>
-                                </div>
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">
-                                    Bordes Redondeados ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
-                                  </label>
-                                  <select
-                                    value={
-                                      previewViewport === 'desktop' ? campFooterRadius :
-                                        previewViewport === 'tablet' ? campFooterRadiusTablet :
-                                          campFooterRadiusMobile
-                                    }
-                                    onChange={e => {
-                                      if (previewViewport === 'desktop') setCampFooterRadius(e.target.value);
-                                      else if (previewViewport === 'tablet') setCampFooterRadiusTablet(e.target.value);
-                                      else setCampFooterRadiusMobile(e.target.value);
-                                    }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                  >
-                                    <option value="0px">Recto (0px)</option>
-                                    <option value="8px">Sutil (8px)</option>
-                                    <option value="16px">Elegante (16px)</option>
-                                  </select>
-                                </div>
-                              </div>
-
-                              <div className="space-y-2">
-                                <div className="flex justify-between items-center">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Imagen de Fondo de Pie</label>
-                                  {campFooterBgImage && (
-                                    <button type="button" onClick={() => setCampFooterBgImage('')} className="text-[8px] uppercase tracking-widest font-black text-red-400">Quitar Imagen</button>
-                                  )}
-                                </div>
-                                {templateImages.length > 0 && (
-                                  <div className="flex gap-2 overflow-x-auto pb-1 custom-scroll">
-                                    {templateImages.map((img: any) => (
-                                      <div
-                                        key={img.id}
-                                        onClick={() => setCampFooterBgImage(img.image)}
-                                        className={`w-12 h-12 rounded-lg overflow-hidden border cursor-pointer hover:border-amber-honey shrink-0 transition-all ${campFooterBgImage === img.image ? 'border-amber-honey ring-1 ring-amber-honey' : 'border-white/10'}`}
-                                      >
-                                        <img src={img.image} className="w-full h-full object-cover" />
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* CATEGORY 5: CALL TO ACTIONS BUILDER */}
-                      {settingsTab === 'ctas' && (
-                        <div className="space-y-4">
-                          {/* GLOBAL CTA BLOCK SETTINGS */}
-                          <div className="bg-white/5 border border-white/5 p-4 rounded-2xl space-y-3">
-                            <span className="text-[9px] text-amber-honey uppercase tracking-widest font-black block border-b border-white/5 pb-1">Distribución del Bloque de Botones</span>
-
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="space-y-1">
-                                <label className="text-[8px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Margen Sup.</label>
-                                <select
-                                  value={campCtaMarginTop}
-                                  onChange={e => setCampCtaMarginTop(e.target.value)}
-                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-2.5 py-1.5 text-[10px] outline-none text-[#F4F6F0]"
-                                >
-                                  <option value="15px">Pequeño (15px)</option>
-                                  <option value="25px">Medio (25px)</option>
-                                  <option value="35px">Elegante (35px)</option>
-                                  <option value="50px">Grande (50px)</option>
-                                </select>
-                              </div>
-                              <div className="space-y-1">
-                                <label className="text-[8px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Margen Inf.</label>
-                                <select
-                                  value={campCtaMarginBottom}
-                                  onChange={e => setCampCtaMarginBottom(e.target.value)}
-                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-2.5 py-1.5 text-[10px] outline-none text-[#F4F6F0]"
-                                >
-                                  <option value="10px">Pequeño (10px)</option>
-                                  <option value="20px">Medio (20px)</option>
-                                  <option value="25px">Estándar (25px)</option>
-                                  <option value="40px">Grande (40px)</option>
-                                </select>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-3 pt-2 border-t border-white/5 animate-fade-in">
-                              <div className="space-y-1">
-                                <label className="text-[8px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">
-                                  Alineación de Botones ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
-                                </label>
-                                <select
-                                  value={
-                                    previewViewport === 'desktop' ? campCtaAlignment :
-                                      previewViewport === 'tablet' ? campCtaAlignTablet :
-                                        campCtaAlignMobile
-                                  }
-                                  onChange={e => {
-                                    if (previewViewport === 'desktop') setCampCtaAlignment(e.target.value);
-                                    else if (previewViewport === 'tablet') setCampCtaAlignTablet(e.target.value);
-                                    else setCampCtaAlignMobile(e.target.value);
-                                  }}
-                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-2.5 py-1.5 text-[10px] outline-none text-[#F4F6F0]"
-                                >
-                                  <option value="left">Izquierda</option>
-                                  <option value="center">Centro</option>
-                                </select>
                               </div>
                             </div>
                           </div>
@@ -9276,20 +9315,29 @@ export default function AdminDashboard() {
                         </div>
                       )}
 
-                      <div className="sticky bottom-0 z-20 -mx-1 px-1 py-3 bg-[#0C0F0D]/90 backdrop-blur-md flex gap-3 justify-end border-t border-white/10">
+                      <div className="sticky bottom-0 z-20 -mx-1 px-1 py-3 bg-[#0C0F0D]/90 backdrop-blur-md flex flex-wrap gap-2 sm:gap-3 justify-end border-t border-white/10">
                         <button
                           type="button"
                           onClick={() => setIsCampaignModalOpen(false)}
-                          className="min-h-[44px] sm:min-h-0 px-5 sm:px-6 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-black uppercase tracking-widest transition-all text-[#F4F6F0]/80"
+                          className="min-h-[44px] sm:min-h-0 px-4 sm:px-6 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-black uppercase tracking-widest transition-all text-[#F4F6F0]/80"
                         >
                           Cancelar
                         </button>
                         <button
                           type="submit"
                           disabled={campLoading}
+                          onClick={() => setOpenScheduleAfterSave(true)}
+                          className="min-h-[44px] sm:min-h-0 px-4 sm:px-5 py-3 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-200 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Clock size={14} /> Programar envío
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={campLoading}
+                          onClick={() => setOpenScheduleAfterSave(false)}
                           className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-6 sm:px-8 py-3 bg-amber-honey text-[#1E2B22] rounded-xl text-xs font-black uppercase tracking-widest shadow-lg shadow-amber-honey/15 disabled:opacity-50 transition-all hover:bg-amber-gold"
                         >
-                          {campLoading ? 'Procesando...' : campId ? 'Actualizar Campaña' : 'Crear Campaña'}
+                          {campLoading ? 'Procesando...' : campId ? 'Actualizar Campaña' : 'Guardar Borrador'}
                         </button>
                       </div>
                     </form>
@@ -10137,6 +10185,111 @@ export default function AdminDashboard() {
           insertHtmlIntoEditor(html);
         }}
       />
+
+      {/* Schedule / Reschedule Campaign Modal */}
+      {scheduleModalCampaign && (
+        <div
+          onClick={() => setScheduleModalCampaign(null)}
+          className="fixed inset-0 z-[260] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="schedule-modal-title"
+            className="amber-glass w-full max-w-md rounded-3xl border border-white/15 p-6 space-y-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Clock size={18} className="text-amber-honey" />
+                <h3 id="schedule-modal-title" className="text-sm font-black uppercase tracking-wider text-[#F4F6F0]">
+                  {scheduleModalCampaign.status === 'SCHEDULED' ? 'Reprogramar Envío' : 'Programar Envío'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar programación"
+                onClick={() => setScheduleModalCampaign(null)}
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#F4F6F0]/60 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleScheduleSubmit} className="space-y-4">
+              {scheduleErrorMsg && (
+                <div className="bg-red-500/10 border border-red-500/25 text-red-300 p-3 rounded-xl text-xs font-bold">
+                  ⚠️ {scheduleErrorMsg}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <span className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Atajos Rápidos</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applySchedulePreset('in_1h')}
+                    className="min-h-[40px] px-3 py-2 rounded-xl bg-white/5 hover:bg-amber-honey/15 border border-white/10 hover:border-amber-honey/40 text-[10px] font-black uppercase tracking-wider text-[#F4F6F0]/80 hover:text-amber-honey transition-all"
+                  >
+                    En 1 hora
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applySchedulePreset('tomorrow_9am')}
+                    className="min-h-[40px] px-3 py-2 rounded-xl bg-white/5 hover:bg-amber-honey/15 border border-white/10 hover:border-amber-honey/40 text-[10px] font-black uppercase tracking-wider text-[#F4F6F0]/80 hover:text-amber-honey transition-all"
+                  >
+                    Mañana 9:00 AM
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">
+                  Fecha y Hora Local
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={scheduleDateTimeLocal}
+                  onChange={(e) => setScheduleDateTimeLocal(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-[#F4F6F0] focus:border-amber-honey outline-none [color-scheme:dark]"
+                />
+              </div>
+
+              <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 space-y-1.5 text-[11px] text-[#F4F6F0]/80">
+                <div><span className="text-[#F4F6F0]/50 font-bold uppercase text-[9px] tracking-wider">Campaña:</span> <span className="font-semibold">{scheduleModalCampaign.subject}</span></div>
+                <div><span className="text-[#F4F6F0]/50 font-bold uppercase text-[9px] tracking-wider">Zona Horaria:</span> <span className="font-mono text-amber-honey">{scheduleTimezone}</span></div>
+                <div><span className="text-[#F4F6F0]/50 font-bold uppercase text-[9px] tracking-wider">Audiencia:</span> <span>{scheduleModalCampaign.marketing_list_name || 'Todos los suscriptores activos'}</span></div>
+                {scheduleDateTimeLocal && (
+                  <div>
+                    <span className="text-[#F4F6F0]/50 font-bold uppercase text-[9px] tracking-wider">Ejecución:</span>{' '}
+                    <span className="text-cyan-300 font-semibold">
+                      {new Date(scheduleDateTimeLocal).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setScheduleModalCampaign(null)}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-black uppercase tracking-wider text-[#F4F6F0]/75"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={schedulingLoading}
+                  className="min-h-[44px] flex-1 px-5 py-2.5 rounded-xl bg-amber-honey hover:bg-amber-gold text-[#1E2B22] text-xs font-black uppercase tracking-wider shadow-lg shadow-amber-honey/15 disabled:opacity-50"
+                >
+                  {schedulingLoading ? 'Programando...' : 'Confirmar Programación'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* User Profile Edit Modal */}
       {isProfileModalOpen && (

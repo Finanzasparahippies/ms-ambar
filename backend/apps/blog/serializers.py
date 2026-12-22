@@ -48,6 +48,19 @@ class EmailCampaignSerializer(serializers.ModelSerializer):
     class Meta:
         model = EmailCampaign
         fields = '__all__'
+        read_only_fields = (
+            'status',
+            'sent_at',
+            'is_sent',
+            'processing_started_at',
+            'locked_by',
+            'attempt_count',
+            'next_retry_at',
+            'last_error',
+            'idempotency_key',
+            'created_by',
+            'updated_by',
+        )
 
     def to_internal_value(self, data):
         """Parse JSON fields that may arrive as stringified JSON (e.g., from FormData).

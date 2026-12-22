@@ -243,6 +243,11 @@ export interface Campaign {
   email_background_color?: string;
   card_background_color?: string;
   marketing_list?: number | string;
+  marketing_list_name?: string;
+  status?: 'DRAFT' | 'SCHEDULED' | 'PROCESSING' | 'SENT' | 'FAILED' | 'CANCELLED';
+  scheduled_at?: string | null;
+  scheduled_timezone?: string;
+  last_error?: string;
   is_sent?: boolean;
   sent_at?: string | null;
 }

@@ -1,4 +1,7 @@
+import uuid
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 class Category(models.Model):
@@ -98,6 +101,22 @@ class SESIdentityVerification(models.Model):
 
 
 class EmailCampaign(models.Model):
+    STATUS_DRAFT = 'DRAFT'
+    STATUS_SCHEDULED = 'SCHEDULED'
+    STATUS_PROCESSING = 'PROCESSING'
+    STATUS_SENT = 'SENT'
+    STATUS_FAILED = 'FAILED'
+    STATUS_CANCELLED = 'CANCELLED'
+
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, 'Borrador'),
+        (STATUS_SCHEDULED, 'Programado'),
+        (STATUS_PROCESSING, 'Procesando'),
+        (STATUS_SENT, 'Enviado'),
+        (STATUS_FAILED, 'Fallido'),
+        (STATUS_CANCELLED, 'Cancelado'),
+    ]
+
     TEMPLATE_CHOICES = [
         ('minimalist', 'Minimalist Carbon'),
         ('moss', 'Moss Green'),
@@ -155,8 +174,54 @@ class EmailCampaign(models.Model):
     sent_at = models.DateTimeField(null=True, blank=True)
     is_sent = models.BooleanField(default=False)
 
+    # Scheduling & Idempotency state machine
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_DRAFT, db_index=True)
+    scheduled_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    scheduled_timezone = models.CharField(max_length=64, blank=True, default='America/Mexico_City')
+    processing_started_at = models.DateTimeField(null=True, blank=True)
+    locked_by = models.CharField(max_length=128, blank=True, default='')
+    attempt_count = models.PositiveIntegerField(default=0)
+    max_attempts = models.PositiveIntegerField(default=3)
+    next_retry_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_error = models.TextField(blank=True, default='')
+    idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_email_campaigns',
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_email_campaigns',
+    )
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['status', 'scheduled_at'], name='blog_camp_status_sched_idx'),
+            models.Index(fields=['status', 'next_retry_at'], name='blog_camp_status_retry_idx'),
+        ]
+
     def __str__(self):
         return f"{self.subject} ({self.get_template_type_display()})"
+
+
+class EmailCampaignRecipientLog(models.Model):
+    """Per-recipient delivery ledger for idempotent retries and stale-lock recovery."""
+    campaign = models.ForeignKey(EmailCampaign, on_delete=models.CASCADE, related_name='recipient_logs')
+    email = models.EmailField()
+    status = models.CharField(max_length=20, default='SENT')
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('campaign', 'email')
+        indexes = [
+            models.Index(fields=['campaign', 'status'], name='blog_rcpt_camp_status_idx'),
+        ]
 
 
 class CampaignTemplateImage(models.Model):

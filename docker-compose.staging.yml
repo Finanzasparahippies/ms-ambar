@@ -22,6 +22,28 @@ services:
       - default
       - prod_network
 
+  scheduler-staging:
+    container_name: ambar_staging_scheduler
+    image: ms-ambar-backend:staging
+    command: python manage.py dispatch_due_scheduled_emails --loop --interval 30
+    volumes:
+      - ./backend:/app:Z
+      - static_volume_staging:/staticfiles
+      - media_volume_staging:/media_files
+      - logs_volume_staging:/app/logs
+    environment:
+      - STATIC_ROOT=/staticfiles
+      - MEDIA_ROOT=/media_files
+      - ENVIRONMENT=staging
+    env_file:
+      - .env.staging
+    restart: always
+    depends_on:
+      - backend-staging
+    networks:
+      - default
+      - prod_network
+
   frontend-staging:
     container_name: ambar_staging_frontend
     image: ms-ambar-frontend:staging

@@ -6,12 +6,14 @@ from rest_framework.throttling import UserRateThrottle
 import html as html_lib
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.utils.html import strip_tags
 from django.conf import settings
 from django.utils import timezone
 from .models import Category, Post, NewsletterSubscriber, SESIdentityVerification, EmailCampaign, CampaignTemplateImage, MarketingList
 from .serializers import CategorySerializer, PostSerializer, NewsletterSubscriberSerializer, SESIdentityVerificationSerializer, EmailCampaignSerializer, CampaignTemplateImageSerializer, MarketingListSerializer
+from .scheduling import parse_and_validate_schedule, scrub_error_message
 from .utils import send_failover_email, set_brevo_quota_full
 from .email_security import HEX_COLOR_RE, compute_contrast_ratio, is_light_hex, sanitize_email_html
 from config.email_waterfall import is_brevo_webhook_event_duplicate
@@ -20,6 +22,7 @@ from config.email_deliverability import (
     STREAM_TRANSACTIONAL,
     build_aligned_message_id,
     html_to_clean_text,
+    sanitize_header_value,
 )
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
@@ -1530,7 +1533,15 @@ def send_campaign_emails(campaign, base_url=None):
     if sent_count > 0:
         campaign.sent_at = timezone.now()
         campaign.is_sent = True
-        campaign.save(update_fields=['sent_at', 'is_sent'])
+        campaign.status = EmailCampaign.STATUS_SENT
+        campaign.last_error = ''
+        campaign.locked_by = ''
+        campaign.save(update_fields=['sent_at', 'is_sent', 'status', 'last_error', 'locked_by'])
+    elif failed_count > 0:
+        campaign.status = EmailCampaign.STATUS_FAILED
+        campaign.locked_by = ''
+        campaign.last_error = f"Fallaron {failed_count} envíos."
+        campaign.save(update_fields=['status', 'locked_by', 'last_error'])
     logger.info(f"[CAMPAIGN DISPATCH] Campaign {campaign.id} finished: sent={sent_count}, failed={failed_count}")
 
 
@@ -1666,10 +1677,27 @@ class EmailCampaignViewSet(viewsets.ModelViewSet):
             base_url = getattr(settings, 'SITE_URL', None) or getattr(settings, 'BACKEND_URL', 'http://localhost:8000')
         return base_url
 
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user, updated_by=self.request.user)
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.status == EmailCampaign.STATUS_PROCESSING:
+            return Response(
+                {"error": "No se puede editar una campaña mientras se está enviando."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().update(request, *args, **kwargs)
+
+    def perform_update(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
     @action(detail=True, methods=['post'], throttle_classes=[CampaignDispatchThrottle])
     def send_campaign(self, request, pk=None):
         campaign = self.get_object()
         allow_resend = bool(request.data.get('resend', False))
+        if campaign.status == EmailCampaign.STATUS_PROCESSING:
+            return Response({"error": "Esta campaña está siendo enviada en este momento."}, status=status.HTTP_409_CONFLICT)
         if campaign.is_sent and not allow_resend:
             return Response({"error": "Esta campaña ya ha sido enviada anteriormente. Usa 'Reenviar' o duplícala para reutilizarla."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -1680,10 +1708,131 @@ class EmailCampaignViewSet(viewsets.ModelViewSet):
         if sub_count == 0:
             return Response({"error": "No hay suscriptores activos en la audiencia seleccionada."}, status=status.HTTP_400_BAD_REQUEST)
 
+        if campaign.status == EmailCampaign.STATUS_SCHEDULED:
+            campaign.scheduled_at = None
+            campaign.next_retry_at = None
+            campaign.status = EmailCampaign.STATUS_DRAFT
+            campaign.save(update_fields=['scheduled_at', 'next_retry_at', 'status'])
+
         base_url = self._resolve_base_url(request)
         logger.info(f"Dispatching campaign {campaign.id} (resend={allow_resend}) to {sub_count} subscribers with base_url: {base_url}")
         threading.Thread(target=send_campaign_emails, args=(campaign, base_url), daemon=True).start()
         return Response({"message": f"La campaña comenzó a enviarse en segundo plano a {sub_count} suscriptores."}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='schedule')
+    def schedule(self, request, pk=None):
+        """Programa una campaña para enviarse en una fecha y hora futura exacta (UTC)."""
+        scheduled_at_raw = request.data.get('scheduled_at')
+        tz_name = request.data.get('scheduled_timezone') or 'America/Mexico_City'
+        try:
+            scheduled_utc, tz_clean = parse_and_validate_schedule(scheduled_at_raw, tz_name)
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            campaign = EmailCampaign.objects.select_for_update().get(pk=pk)
+            if campaign.status in (EmailCampaign.STATUS_PROCESSING, EmailCampaign.STATUS_SENT) or campaign.is_sent:
+                return Response(
+                    {"error": "No se puede programar una campaña que ya está en proceso o fue enviada."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            safe_subject = sanitize_header_value(campaign.subject or '')
+            safe_poem = sanitize_email_html(campaign.poem_text or '')
+            if not safe_subject or not safe_poem.strip():
+                return Response(
+                    {"error": "La campaña debe tener asunto y contenido válidos antes de programarse."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            sub_count = (
+                campaign.marketing_list.subscribers.filter(is_active=True).count()
+                if campaign.marketing_list
+                else NewsletterSubscriber.objects.filter(is_active=True).count()
+            )
+            if sub_count == 0:
+                return Response(
+                    {"error": "No hay suscriptores activos en la audiencia seleccionada."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            campaign.subject = safe_subject
+            campaign.poem_text = safe_poem
+            campaign.email_title = sanitize_email_html(campaign.email_title or '')
+            campaign.status = EmailCampaign.STATUS_SCHEDULED
+            campaign.scheduled_at = scheduled_utc
+            campaign.scheduled_timezone = tz_clean
+            campaign.next_retry_at = None
+            campaign.last_error = ''
+            campaign.attempt_count = 0
+            campaign.locked_by = ''
+            campaign.processing_started_at = None
+            campaign.updated_by = request.user
+            campaign.save(update_fields=[
+                'subject', 'poem_text', 'email_title', 'status',
+                'scheduled_at', 'scheduled_timezone', 'next_retry_at',
+                'last_error', 'attempt_count', 'locked_by',
+                'processing_started_at', 'updated_by',
+            ])
+
+        serializer = self.get_serializer(campaign)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['patch'], url_path='reschedule')
+    def reschedule(self, request, pk=None):
+        """Reprograma la fecha/hora de una campaña que aún está en estado SCHEDULED."""
+        scheduled_at_raw = request.data.get('scheduled_at')
+        tz_name = request.data.get('scheduled_timezone')
+        with transaction.atomic():
+            campaign = EmailCampaign.objects.select_for_update().get(pk=pk)
+            if campaign.status != EmailCampaign.STATUS_SCHEDULED:
+                return Response(
+                    {"error": "Solo se pueden reprogramar campañas en estado PROGRAMADO."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            try:
+                scheduled_utc, tz_clean = parse_and_validate_schedule(
+                    scheduled_at_raw,
+                    tz_name or campaign.scheduled_timezone or 'America/Mexico_City',
+                )
+            except ValueError as exc:
+                return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+            campaign.scheduled_at = scheduled_utc
+            campaign.scheduled_timezone = tz_clean
+            campaign.next_retry_at = None
+            campaign.updated_by = request.user
+            campaign.save(update_fields=['scheduled_at', 'scheduled_timezone', 'next_retry_at', 'updated_by'])
+
+        serializer = self.get_serializer(campaign)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='cancel-schedule')
+    def cancel_schedule(self, request, pk=None):
+        """Cancela de forma atómica una programación activa (SCHEDULED -> DRAFT o CANCELLED)."""
+        mark_cancelled = bool(request.data.get('mark_cancelled', False))
+        with transaction.atomic():
+            campaign = EmailCampaign.objects.select_for_update().get(pk=pk)
+            if campaign.status in (EmailCampaign.STATUS_PROCESSING, EmailCampaign.STATUS_SENT) or campaign.is_sent:
+                return Response(
+                    {"error": "No se puede cancelar una campaña que ya está en proceso o fue enviada."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            if campaign.status != EmailCampaign.STATUS_SCHEDULED:
+                return Response(
+                    {"error": "La campaña no tiene una programación activa."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            campaign.status = EmailCampaign.STATUS_CANCELLED if mark_cancelled else EmailCampaign.STATUS_DRAFT
+            campaign.scheduled_at = None
+            campaign.next_retry_at = None
+            campaign.locked_by = ''
+            campaign.updated_by = request.user
+            campaign.save(update_fields=['status', 'scheduled_at', 'next_retry_at', 'locked_by', 'updated_by'])
+
+        serializer = self.get_serializer(campaign)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='duplicate')
     def duplicate(self, request, pk=None):
@@ -1712,8 +1861,11 @@ class EmailCampaignViewSet(viewsets.ModelViewSet):
             footer_text=original.footer_text,
             email_background_color=original.email_background_color,
             card_background_color=original.card_background_color,
+            status=EmailCampaign.STATUS_DRAFT,
             is_sent=False,
             sent_at=None,
+            created_by=request.user,
+            updated_by=request.user,
         )
         serializer = self.get_serializer(cloned)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
