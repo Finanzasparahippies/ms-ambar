@@ -8986,6 +8986,130 @@ export default function AdminDashboard() {
                                   <select
                                     value={
                                       previewViewport === 'desktop' ? campFooterPadding :
+                                        previewViewport === 'tablet' ? campFooterPaddingTablet :
+                                          campFooterPaddingMobile
+                                    }
+                                    onChange={e => {
+                                      if (previewViewport === 'desktop') setCampFooterPadding(e.target.value);
+                                      else if (previewViewport === 'tablet') setCampFooterPaddingTablet(e.target.value);
+                                      else setCampFooterPaddingMobile(e.target.value);
+                                    }}
+                                    className="w-full min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                  >
+                                    <option value="0px">Ninguno (0px)</option>
+                                    <option value="10px">Sutil (10px)</option>
+                                    <option value="20px">Mediano (20px)</option>
+                                    <option value="30px">Grande (30px)</option>
+                                  </select>
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">
+                                    Bordes Redondeados ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
+                                  </label>
+                                  <select
+                                    value={
+                                      previewViewport === 'desktop' ? campFooterRadius :
+                                        previewViewport === 'tablet' ? campFooterRadiusTablet :
+                                          campFooterRadiusMobile
+                                    }
+                                    onChange={e => {
+                                      if (previewViewport === 'desktop') setCampFooterRadius(e.target.value);
+                                      else if (previewViewport === 'tablet') setCampFooterRadiusTablet(e.target.value);
+                                      else setCampFooterRadiusMobile(e.target.value);
+                                    }}
+                                    className="w-full min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                  >
+                                    <option value="0px">Recto (0px)</option>
+                                    <option value="8px">Sutil (8px)</option>
+                                    <option value="16px">Elegante (16px)</option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2">
+                                <div className="flex justify-between items-center">
+                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Imagen de Fondo de Pie</label>
+                                  {campFooterBgImage && (
+                                    <button type="button" onClick={() => setCampFooterBgImage('')} className="text-[8px] uppercase tracking-widest font-black text-red-400">Quitar Imagen</button>
+                                  )}
+                                </div>
+                                {templateImages.length > 0 && (
+                                  <div className="flex gap-2 overflow-x-auto pb-1 custom-scroll">
+                                    {templateImages.map((img: any) => (
+                                      <div
+                                        key={img.id}
+                                        onClick={() => setCampFooterBgImage(img.image)}
+                                        className={`w-12 h-12 rounded-lg overflow-hidden border cursor-pointer hover:border-amber-honey shrink-0 transition-all ${campFooterBgImage === img.image ? 'border-amber-honey ring-1 ring-amber-honey' : 'border-white/10'}`}
+                                      >
+                                        <img src={img.image} className="w-full h-full object-cover" />
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* CATEGORY 5: CALL TO ACTIONS BUILDER */}
+                      {settingsTab === 'ctas' && (
+                        <div className="space-y-4">
+                          {/* GLOBAL CTA BLOCK SETTINGS */}
+                          <div className="bg-white/5 border border-white/5 p-4 rounded-2xl space-y-3">
+                            <span className="text-[9px] text-amber-honey uppercase tracking-widest font-black block border-b border-white/5 pb-1">Distribución del Bloque de Botones</span>
+
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-[8px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Margen Sup.</label>
+                                <select
+                                  value={campCtaMarginTop}
+                                  onChange={e => setCampCtaMarginTop(e.target.value)}
+                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-2.5 py-1.5 text-[10px] outline-none text-[#F4F6F0]"
+                                >
+                                  <option value="15px">Pequeño (15px)</option>
+                                  <option value="25px">Medio (25px)</option>
+                                  <option value="35px">Elegante (35px)</option>
+                                  <option value="50px">Grande (50px)</option>
+                                </select>
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[8px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Margen Inf.</label>
+                                <select
+                                  value={campCtaMarginBottom}
+                                  onChange={e => setCampCtaMarginBottom(e.target.value)}
+                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-2.5 py-1.5 text-[10px] outline-none text-[#F4F6F0]"
+                                >
+                                  <option value="10px">Pequeño (10px)</option>
+                                  <option value="20px">Medio (20px)</option>
+                                  <option value="25px">Estándar (25px)</option>
+                                  <option value="40px">Grande (40px)</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 pt-2 border-t border-white/5 animate-fade-in">
+                              <div className="space-y-1">
+                                <label className="text-[8px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">
+                                  Alineación de Botones ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
+                                </label>
+                                <select
+                                  value={
+                                    previewViewport === 'desktop' ? campCtaAlignment :
+                                      previewViewport === 'tablet' ? campCtaAlignTablet :
+                                        campCtaAlignMobile
+                                  }
+                                  onChange={e => {
+                                    if (previewViewport === 'desktop') setCampCtaAlignment(e.target.value);
+                                    else if (previewViewport === 'tablet') setCampCtaAlignTablet(e.target.value);
+                                    else setCampCtaAlignMobile(e.target.value);
+                                  }}
+                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-2.5 py-1.5 text-[10px] outline-none text-[#F4F6F0]"
+                                >
+                                  <option value="left">Izquierda</option>
+                                  <option value="center">Centro</option>
+                                  <option value="right">Derecha</option>
+                                </select>
                               </div>
                             </div>
                           </div>
