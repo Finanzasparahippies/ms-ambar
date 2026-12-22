@@ -199,8 +199,139 @@ export function safeParseCustomStyles(raw: unknown): Record<string, any> {
   return {};
 }
 
+const ALLOWED_PREVIEW_TAGS = new Set([
+  'p', 'div', 'span', 'br', 'hr',
+  'strong', 'b', 'em', 'i', 'u', 's', 'strike',
+  'h1', 'h2', 'h3', 'h4', 'blockquote',
+  'ul', 'ol', 'li', 'a', 'img',
+  'table', 'thead', 'tbody', 'tr', 'td', 'th',
+]);
+
+const ALLOWED_PREVIEW_ATTRS: Record<string, Set<string>> = {
+  '*': new Set(['style', 'align', 'class', 'data-inline-block']),
+  a: new Set(['href', 'title', 'target', 'rel', 'style', 'class']),
+  img: new Set(['src', 'alt', 'width', 'height', 'style', 'class', 'align']),
+  table: new Set(['width', 'cellpadding', 'cellspacing', 'border', 'bgcolor', 'role', 'style', 'align', 'class']),
+  td: new Set(['width', 'align', 'valign', 'bgcolor', 'colspan', 'rowspan', 'style', 'class']),
+  th: new Set(['width', 'align', 'valign', 'bgcolor', 'colspan', 'rowspan', 'style', 'class']),
+};
+
+const ALLOWED_PREVIEW_CSS = new Set([
+  'color', 'background-color', 'background',
+  'font-size', 'font-family', 'font-weight', 'font-style',
+  'text-align', 'text-decoration', 'text-transform', 'letter-spacing',
+  'line-height', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
+  'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
+  'border', 'border-top', 'border-bottom', 'border-left', 'border-right', 'border-radius',
+  'box-shadow', 'object-fit',
+  'width', 'max-width', 'height', 'display', 'vertical-align', 'box-sizing',
+  'list-style-type',
+]);
+
+const DANGEROUS_CSS_PATTERN = /(expression\s*\(|javascript\s*:|vbscript\s*:|behavior\s*:|@import|-moz-binding|url\s*\(\s*["']?\s*(?:javascript|data|vbscript):)/i;
+
+function sanitizeInlineCss(styleValue: string): string {
+  if (!styleValue || DANGEROUS_CSS_PATTERN.test(styleValue)) return '';
+  const safe: string[] = [];
+  for (const decl of styleValue.split(';')) {
+    const colonIdx = decl.indexOf(':');
+    if (colonIdx === -1) continue;
+    const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+    const val = decl.slice(colonIdx + 1).trim();
+    if (ALLOWED_PREVIEW_CSS.has(prop) && val && !DANGEROUS_CSS_PATTERN.test(val)) {
+      safe.push(`${prop}: ${val}`);
+    }
+  }
+  return safe.join('; ');
+}
+
+function isSafePreviewUrl(raw: string, isImg = false): boolean {
+  const v = raw.trim();
+  if (!v) return false;
+  const lower = v.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:') || lower.startsWith('data:')) {
+    return false;
+  }
+  if (v.startsWith('/') || v.startsWith('#')) return true;
+  if (isImg) {
+    return /^https:\/\//i.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(v);
+  }
+  return /^(https?:\/\/|mailto:)/i.test(v);
+}
+
+/**
+ * Clamp a numeric px value strictly within [min, max] to prevent CSS/layout abuse.
+ */
+export function clampPx(value: string | number | null | undefined, min: number, max: number, fallback: string): string {
+  if (value === null || value === undefined) return fallback;
+  const raw = String(value).trim();
+  if (!raw) return fallback;
+  if (raw === '100%' || raw === '9999px') return raw;
+  const match = raw.match(/^(-?\d+(?:\.\d+)?)px$/i) || raw.match(/^(\d+(?:\.\d+)?)$/);
+  if (!match) return fallback;
+  const num = Math.round(parseFloat(match[1]));
+  if (!Number.isFinite(num)) return fallback;
+  return `${Math.max(min, Math.min(max, num))}px`;
+}
+
 export function sanitizePreviewHtml(rawHtml: string): string {
   if (!rawHtml) return '';
+
+  // Strict DOMParser allowlist sanitization in browser / jsdom environments
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(`<body>${rawHtml}</body>`, 'text/html');
+      const sanitizeNode = (node: Node) => {
+        const children = Array.from(node.childNodes);
+        for (const child of children) {
+          if (child.nodeType === 1) {
+            const el = child as Element;
+            const tag = el.tagName.toLowerCase();
+            if (!ALLOWED_PREVIEW_TAGS.has(tag)) {
+              if (['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'link', 'meta', 'base', 'form'].includes(tag)) {
+                el.remove();
+              } else {
+                // Unwrap unknown non-dangerous inline/block tags while keeping sanitized children
+                sanitizeNode(el);
+                while (el.firstChild) {
+                  node.insertBefore(el.firstChild, el);
+                }
+                el.remove();
+              }
+              continue;
+            }
+            const allowedForTag = ALLOWED_PREVIEW_ATTRS[tag] || ALLOWED_PREVIEW_ATTRS['*'];
+            for (const attr of Array.from(el.attributes)) {
+              const attrName = attr.name.toLowerCase();
+              if (attrName.startsWith('on') || !allowedForTag.has(attrName)) {
+                el.removeAttribute(attr.name);
+                continue;
+              }
+              if (attrName === 'style') {
+                const cleanedStyle = sanitizeInlineCss(attr.value);
+                if (cleanedStyle) el.setAttribute('style', cleanedStyle);
+                else el.removeAttribute('style');
+              } else if (attrName === 'href') {
+                if (!isSafePreviewUrl(attr.value, false)) el.setAttribute('href', '#');
+              } else if (attrName === 'src') {
+                if (!isSafePreviewUrl(attr.value, true)) el.removeAttribute('src');
+              }
+            }
+            sanitizeNode(el);
+          } else if (child.nodeType === 8) {
+            // Remove HTML comments
+            child.remove();
+          }
+        }
+      };
+      sanitizeNode(doc.body);
+      return doc.body.innerHTML;
+    } catch {
+      // Fallback to regex sanitizer below
+    }
+  }
+
   return rawHtml
     .replace(/<\s*(script|iframe|object|embed|svg|style|link|meta|form)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
     .replace(/<\s*(script|iframe|object|embed|svg|style|link|meta|form)[^>]*\/?>/gi, '')

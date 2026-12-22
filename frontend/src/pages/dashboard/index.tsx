@@ -8,6 +8,7 @@ import {
   isValidHexColor,
   safeParseCustomStyles,
   sanitizePreviewHtml,
+  clampPx,
 } from '../../lib/emailContrast';
 import {
   Activity,
@@ -83,7 +84,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import CouponManager from '../../components/CouponManager';
 import ThemeManager from '../../components/ThemeManager';
 import ImageOptimizerWidget from '../../components/ImageOptimizerWidget';
@@ -927,6 +928,91 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleAlignCommand = (align: 'left' | 'center' | 'right' | 'justify') => {
+    const cmdMap: Record<typeof align, string> = {
+      left: 'justifyLeft',
+      center: 'justifyCenter',
+      right: 'justifyRight',
+      justify: 'justifyFull',
+    };
+    executeCommand(cmdMap[align]);
+    if (editorActiveTab === 'body') {
+      if (previewViewport === 'mobile') setCampBodyAlignmentMobile(align);
+      else if (previewViewport === 'tablet') setCampBodyAlignmentTablet(align);
+      else setCampBodyAlignment(align);
+    }
+  };
+
+  const applyEditorTextColor = (hex: string) => {
+    if (typeof window !== 'undefined' && typeof document !== 'undefined' && campaignEditorRef.current) {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && campaignEditorRef.current.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+        executeCommand('foreColor', hex);
+        return;
+      }
+    }
+    if (editorActiveTab === 'title') setCampTitleTextColor(hex);
+    else if (editorActiveTab === 'footer') setCampFooterTextColor(hex);
+    else setCampBodyTextColor(hex);
+  };
+
+  const resetActiveSectionTextColor = () => {
+    if (editorActiveTab === 'title') setCampTitleTextColor('');
+    else if (editorActiveTab === 'footer') setCampFooterTextColor('');
+    else setCampBodyTextColor('');
+  };
+
+  const resetCampaignSpacingDefaults = () => {
+    setCampCardMaxWidthDesktop('640px');
+    setCampCardPaddingDesktop('40px');
+    setCampCardPaddingTablet('40px');
+    setCampCardPaddingMobile('16px');
+    setCampTitlePadding('0px');
+    setCampTitlePaddingTablet('0px');
+    setCampTitlePaddingMobile('0px');
+    setCampTitleRadius('0px');
+    setCampTitleRadiusTablet('0px');
+    setCampTitleRadiusMobile('0px');
+    setCampBodyPadding('0px');
+    setCampBodyPaddingTablet('0px');
+    setCampBodyPaddingMobile('0px');
+    setCampBodyRadius('0px');
+    setCampBodyRadiusTablet('0px');
+    setCampBodyRadiusMobile('0px');
+    setCampFooterPadding('0px');
+    setCampFooterPaddingTablet('0px');
+    setCampFooterPaddingMobile('0px');
+    setCampFooterRadius('0px');
+    setCampFooterRadiusTablet('0px');
+    setCampFooterRadiusMobile('0px');
+    showToast.success('Espaciado estructural restaurado a valores por defecto.');
+  };
+
+  const CAMPAIGN_MODAL_TABS = [
+    { id: 'content', label: 'Contenido' },
+    { id: 'theme', label: 'Diseño' },
+    { id: 'cover', label: 'Portada' },
+    { id: 'sections', label: 'Espaciado' },
+    { id: 'ctas', label: 'Botones' },
+    { id: 'library', label: 'Biblioteca' },
+  ] as const;
+
+  const handleCampaignTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight') nextIndex = (currentIndex + 1) % CAMPAIGN_MODAL_TABS.length;
+    else if (e.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + CAMPAIGN_MODAL_TABS.length) % CAMPAIGN_MODAL_TABS.length;
+    else if (e.key === 'Home') nextIndex = 0;
+    else if (e.key === 'End') nextIndex = CAMPAIGN_MODAL_TABS.length - 1;
+    if (nextIndex !== null) {
+      e.preventDefault();
+      syncEditorState();
+      const targetTab = CAMPAIGN_MODAL_TABS[nextIndex];
+      setSettingsTab(targetTab.id);
+      const btn = document.getElementById(`campaign-tab-${targetTab.id}`);
+      btn?.focus();
+    }
+  };
+
   const handleLinkInsert = () => {
     const url = prompt('Ingresa la URL del enlace:');
     if (url) {
@@ -1433,6 +1519,40 @@ export default function AdminDashboard() {
       }
     }
   }, [editorActiveTab, settingsTab]);
+
+  const activePreviewAlignment = previewViewport === 'mobile'
+    ? campBodyAlignmentMobile
+    : previewViewport === 'tablet'
+      ? campBodyAlignmentTablet
+      : campBodyAlignment;
+
+  const compiledPreviewTitleHtml = useMemo(
+    () => (campEmailTitle ? sanitizePreviewHtml(campEmailTitle) : ''),
+    [campEmailTitle]
+  );
+
+  const compiledPreviewBodyHtml = useMemo(
+    () => sanitizePreviewHtml(
+      formatCampaignText(campPoemText, campTextMode, activePreviewAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>'
+    ),
+    [campPoemText, campTextMode, activePreviewAlignment]
+  );
+
+  const compiledPreviewFooterHtml = useMemo(
+    () => (campFooterText ? sanitizePreviewHtml(campFooterText) : ''),
+    [campFooterText]
+  );
+
+  useEffect(() => {
+    if (!isCampaignModalOpen) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !inlineBlockModalMode) {
+        setIsCampaignModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isCampaignModalOpen, inlineBlockModalMode]);
 
   useEffect(() => {
     if (previewCampaign) {
@@ -2180,16 +2300,16 @@ export default function AdminDashboard() {
       footer_bg_image: campFooterBgImage,
       footer_padding: campFooterPadding,
       footer_radius: campFooterRadius,
-      card_max_width_desktop: campCardMaxWidthDesktop || '640px',
-      card_padding_desktop: campCardPaddingDesktop,
-      card_padding_tablet: campCardPaddingTablet,
-      card_padding_mobile: campCardPaddingMobile,
-      title_font_size_desktop: campTitleFontSizeDesktop,
-      title_font_size_tablet: campTitleFontSizeTablet,
-      title_font_size_mobile: campTitleFontSizeMobile,
-      body_font_size_desktop: campBodyFontSizeDesktop,
-      body_font_size_tablet: campBodyFontSizeTablet,
-      body_font_size_mobile: campBodyFontSizeMobile,
+      card_max_width_desktop: campCardMaxWidthDesktop === '100%' ? '100%' : clampPx(campCardMaxWidthDesktop, 320, 1200, '640px'),
+      card_padding_desktop: clampPx(campCardPaddingDesktop, 0, 96, '40px'),
+      card_padding_tablet: clampPx(campCardPaddingTablet, 0, 80, '40px'),
+      card_padding_mobile: clampPx(campCardPaddingMobile, 0, 48, '16px'),
+      title_font_size_desktop: clampPx(campTitleFontSizeDesktop, 12, 48, '26px'),
+      title_font_size_tablet: clampPx(campTitleFontSizeTablet, 12, 44, '22px'),
+      title_font_size_mobile: clampPx(campTitleFontSizeMobile, 12, 36, '18px'),
+      body_font_size_desktop: clampPx(campBodyFontSizeDesktop, 10, 40, '16px'),
+      body_font_size_tablet: clampPx(campBodyFontSizeTablet, 10, 36, '15px'),
+      body_font_size_mobile: clampPx(campBodyFontSizeMobile, 10, 32, '14px'),
       body_alignment_desktop: campBodyAlignment,
       body_alignment_tablet: campBodyAlignmentTablet,
       body_alignment_mobile: campBodyAlignmentMobile,
@@ -2324,6 +2444,7 @@ export default function AdminDashboard() {
       setTemplateImages(res.data);
     } catch (err) {
       console.error('Error fetching template images:', err);
+      showToast.error('No se pudo cargar la biblioteca de imágenes.');
     }
   };
 
@@ -2361,45 +2482,35 @@ export default function AdminDashboard() {
 
   const handleUseTemplateAsCover = async (imageUrl: string) => {
     try {
-      let targetUrl = imageUrl;
-      if (imageUrl.startsWith('http')) {
-        try {
-          const parsedUrl = new URL(imageUrl);
-          targetUrl = parsedUrl.pathname;
-        } catch (e) {
-          // ignore
-        }
-      }
-      const response = await fetch(targetUrl);
+      const resolvedUrl = resolveMediaUrl(imageUrl);
+      const response = await fetch(resolvedUrl);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
-      const filename = targetUrl.substring(targetUrl.lastIndexOf('/') + 1);
-      const file = new File([blob], filename, { type: blob.type });
+      const filename = resolvedUrl.split('/').pop()?.split('?')[0] || 'cover.jpg';
+      const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
       setCampImageFile(file);
-      setCampImagePreview(targetUrl);
+      setCampImagePreview(resolvedUrl);
+      showToast.success('Imagen aplicada como portada.');
     } catch (err) {
       console.error('Error setting cover image from template:', err);
+      showToast.error('No se pudo aplicar la imagen como portada.');
     }
   };
 
   const handleUseTemplateAsBg = async (imageUrl: string) => {
     try {
-      let targetUrl = imageUrl;
-      if (imageUrl.startsWith('http')) {
-        try {
-          const parsedUrl = new URL(imageUrl);
-          targetUrl = parsedUrl.pathname;
-        } catch (e) {
-          // ignore
-        }
-      }
-      const response = await fetch(targetUrl);
+      const resolvedUrl = resolveMediaUrl(imageUrl);
+      const response = await fetch(resolvedUrl);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
-      const filename = targetUrl.substring(targetUrl.lastIndexOf('/') + 1);
-      const file = new File([blob], filename, { type: blob.type });
+      const filename = resolvedUrl.split('/').pop()?.split('?')[0] || 'background.jpg';
+      const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
       setCampBgImageFile(file);
-      setCampBgImagePreview(targetUrl);
+      setCampBgImagePreview(resolvedUrl);
+      showToast.success('Imagen aplicada como fondo.');
     } catch (err) {
       console.error('Error setting background image from template:', err);
+      showToast.error('No se pudo aplicar la imagen como fondo.');
     }
   };
 
@@ -7471,27 +7582,31 @@ export default function AdminDashboard() {
             {isCampaignModalOpen && (
               <div
                 onClick={() => setIsCampaignModalOpen(false)}
-                className="fixed inset-0 bg-black/70 backdrop-blur-md z-[200] flex items-start justify-center p-6 md:p-12 overflow-y-auto"
+                className="fixed inset-0 bg-black/75 backdrop-blur-md z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-8 overflow-hidden"
               >
                 <motion.div
                   onClick={e => e.stopPropagation()}
-                  initial={{ opacity: 0, scale: 0.95 }}
+                  initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="amber-glass w-full max-w-7xl rounded-[2.5rem] p-8 shadow-2xl relative flex flex-col lg:flex-row gap-8 max-h-[90vh] overflow-hidden"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="campaign-modal-title"
+                  className="amber-glass w-full max-w-7xl rounded-t-3xl sm:rounded-[2rem] lg:rounded-[2.5rem] p-4 sm:p-6 lg:p-8 shadow-2xl relative flex flex-col lg:flex-row gap-4 lg:gap-8 h-[92dvh] lg:h-auto lg:max-h-[90vh] overflow-hidden"
                 >
                   <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-amber-honey/40 to-transparent" />
                   <button
                     type="button"
+                    aria-label="Cerrar editor de campaña"
                     onClick={() => setIsCampaignModalOpen(false)}
-                    className="absolute top-6 right-6 w-9 h-9 rounded-xl border border-white/10 text-[#F4F6F0]/40 hover:text-[#F4F6F0] flex items-center justify-center transition-all hover:bg-white/5 z-50"
+                    className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-9 sm:h-9 rounded-xl border border-white/10 text-[#F4F6F0]/60 hover:text-[#F4F6F0] flex items-center justify-center transition-all hover:bg-white/10 z-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-honey"
                   >
                     <X size={16} />
                   </button>
 
                   {/* Column 1: Editor Form */}
-                  <div className={`${isPreviewExpanded ? 'hidden' : 'flex-1'} overflow-y-auto pr-2 custom-scroll space-y-6 lg:max-h-[78vh]`}>
-                    <div>
-                      <h3 className="text-xl font-black uppercase italic tracking-tight text-[#F4F6F0]">
+                  <div className={`${isPreviewExpanded ? 'hidden' : 'flex-1 min-h-0'} overflow-y-auto pr-1 sm:pr-2 custom-scroll space-y-4 sm:space-y-6 lg:max-h-[80vh]`}>
+                    <div className="pr-12 sm:pr-10">
+                      <h3 id="campaign-modal-title" className="text-base sm:text-xl font-black uppercase italic tracking-tight text-[#F4F6F0]">
                         {campId ? 'Editar Campaña de Poemas' : 'Nueva Campaña de Poemas'}
                       </h3>
                       <p className="text-[9px] text-[#F4F6F0]/55 uppercase tracking-widest font-bold mt-1">
@@ -7500,23 +7615,23 @@ export default function AdminDashboard() {
                     </div>
 
                     {hasDraft && (
-                      <div className="bg-amber-honey/10 border border-amber-honey/30 p-4 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                      <div className="bg-amber-honey/10 border border-amber-honey/30 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <div>
                           <p className="text-xs font-bold text-amber-honey uppercase tracking-wider">Borrador Detectado</p>
                           <p className="text-[10px] text-[#F4F6F0]/70 mt-0.5">Se encontró progreso no guardado de tu última sesión de edición.</p>
                         </div>
-                        <div className="flex gap-2 shrink-0">
+                        <div className="flex gap-2 shrink-0 w-full sm:w-auto">
                           <button
                             type="button"
                             onClick={restoreDraft}
-                            className="bg-amber-honey text-[#1E2B22] font-black uppercase tracking-widest text-[9px] px-3 py-2 rounded-lg hover:bg-amber-gold transition-all"
+                            className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 bg-amber-honey text-[#1E2B22] font-black uppercase tracking-widest text-[9px] px-3 py-2 rounded-lg hover:bg-amber-gold transition-all"
                           >
                             Restaurar
                           </button>
                           <button
                             type="button"
                             onClick={discardDraft}
-                            className="border border-white/10 hover:bg-white/5 text-[#F4F6F0]/65 hover:text-[#F4F6F0] font-black uppercase tracking-widest text-[9px] px-3 py-2 rounded-lg transition-all"
+                            className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 border border-white/10 hover:bg-white/5 text-[#F4F6F0]/65 hover:text-[#F4F6F0] font-black uppercase tracking-widest text-[9px] px-3 py-2 rounded-lg transition-all"
                           >
                             Descartar
                           </button>
@@ -7524,32 +7639,45 @@ export default function AdminDashboard() {
                       </div>
                     )}
 
-                    {/* Navigation Tab Bar for Editor Settings */}
-                    <div className="flex bg-white/5 border border-white/10 rounded-2xl p-1 gap-1 overflow-x-auto custom-scroll mb-4">
+                    {/* Navigation Tab Bar for Editor Settings (ARIA Tablist, Responsive Mobile Scroll + Desktop Segmented Bar) */}
+                    <div
+                      role="tablist"
+                      aria-label="Secciones del editor de campaña"
+                      className="sticky top-0 z-30 -mx-1 px-1 py-1 bg-[#0C0F0D]/90 backdrop-blur-md flex items-center bg-white/5 border border-white/10 rounded-2xl gap-1 overflow-x-auto snap-x snap-mandatory custom-scroll"
+                    >
                       {[
-                        { id: 'content', label: 'Contenido', icon: <Mail size={12} /> },
-                        { id: 'theme', label: 'Diseño', icon: <Palette size={12} /> },
-                        { id: 'cover', label: 'Portada', icon: <ImageIcon size={12} /> },
-                        { id: 'sections', label: 'Espaciado', icon: <Sliders size={12} /> },
-                        { id: 'ctas', label: 'Botones', icon: <Target size={12} /> },
-                        { id: 'library', label: 'Biblioteca', icon: <FolderOpen size={12} /> },
-                      ].map(tab => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => {
-                            syncEditorState();
-                            setSettingsTab(tab.id as any);
-                          }}
-                          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 whitespace-nowrap ${settingsTab === tab.id
-                            ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
-                            : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
-                            }`}
-                        >
-                          {tab.icon}
-                          {tab.label}
-                        </button>
-                      ))}
+                        { id: 'content', label: 'Contenido', icon: <Mail size={13} /> },
+                        { id: 'theme', label: 'Diseño', icon: <Palette size={13} /> },
+                        { id: 'cover', label: 'Portada', icon: <ImageIcon size={13} /> },
+                        { id: 'sections', label: 'Espaciado', icon: <Sliders size={13} /> },
+                        { id: 'ctas', label: 'Botones', icon: <Target size={13} /> },
+                        { id: 'library', label: 'Biblioteca', icon: <FolderOpen size={13} /> },
+                      ].map((tab, idx) => {
+                        const isActive = settingsTab === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            id={`campaign-tab-${tab.id}`}
+                            role="tab"
+                            type="button"
+                            aria-selected={isActive}
+                            aria-controls={`campaign-tabpanel-${tab.id}`}
+                            tabIndex={isActive ? 0 : -1}
+                            onKeyDown={(e) => handleCampaignTabKeyDown(e, idx)}
+                            onClick={() => {
+                              syncEditorState();
+                              setSettingsTab(tab.id as any);
+                            }}
+                            className={`snap-start shrink-0 min-h-[44px] md:min-h-[36px] flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-honey ${isActive
+                              ? 'bg-amber-honey text-[#030303] shadow-md'
+                              : 'text-[#F4F6F0]/65 hover:text-[#F4F6F0] hover:bg-white/5'
+                              }`}
+                          >
+                            {tab.icon}
+                            <span>{tab.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <form onSubmit={handleCampaignSubmit} className="space-y-6">
@@ -7559,22 +7687,22 @@ export default function AdminDashboard() {
                         </div>
                       )}
 
-                      {/* Mini Breakpoint Switcher for styling options */}
-                      {['cover', 'sections', 'ctas'].includes(settingsTab) && (
-                        <div className="flex justify-between items-center bg-white/5 border border-white/5 p-3 rounded-2xl">
-                          <span className="text-[9px] text-[#F4F6F0]/65 uppercase tracking-widest font-black">Diseño responsivo activo:</span>
-                          <div className="flex bg-neutral-950 border border-white/10 rounded-xl p-0.5 gap-0.5 animate-fade-in">
+                      {/* Breakpoint Switcher for responsive layout & text controls */}
+                      {['content', 'cover', 'sections', 'ctas'].includes(settingsTab) && (
+                        <div className="flex flex-wrap justify-between items-center gap-2 bg-white/5 border border-white/10 p-2.5 sm:p-3 rounded-2xl">
+                          <span className="text-[9px] text-[#F4F6F0]/65 uppercase tracking-widest font-black">Vista / Breakpoint activo:</span>
+                          <div className="flex bg-neutral-950 border border-white/10 rounded-xl p-0.5 gap-0.5">
                             {[
-                              { id: 'desktop', label: 'Escritorio', icon: <Monitor size={10} /> },
-                              { id: 'tablet', label: 'Tablet', icon: <Tablet size={10} /> },
-                              { id: 'mobile', label: 'Móvil', icon: <Smartphone size={10} /> },
+                              { id: 'desktop', label: 'Escritorio', icon: <Monitor size={11} /> },
+                              { id: 'tablet', label: 'Tablet', icon: <Tablet size={11} /> },
+                              { id: 'mobile', label: 'Móvil', icon: <Smartphone size={11} /> },
                             ].map(vp => (
                               <button
                                 key={vp.id}
                                 type="button"
                                 onClick={() => setPreviewViewport(vp.id as any)}
-                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all duration-200 ${previewViewport === vp.id
-                                  ? 'bg-amber-honey text-[#030303] shadow-md scale-[1.02]'
+                                className={`min-h-[36px] sm:min-h-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all duration-200 ${previewViewport === vp.id
+                                  ? 'bg-amber-honey text-[#030303] shadow-md'
                                   : 'text-[#F4F6F0]/65 hover:text-[#F4F6F0] hover:bg-white/5'
                                   }`}
                               >
@@ -7749,32 +7877,32 @@ export default function AdminDashboard() {
 
                               <button
                                 type="button"
-                                onClick={() => executeCommand('justifyLeft')}
-                                className="w-8 h-8 rounded-lg text-white/70 hover:text-white hover:bg-white/5 flex items-center justify-center"
+                                onClick={() => handleAlignCommand('left')}
+                                className={`min-w-[36px] min-h-[36px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-colors ${editorActiveTab === 'body' && activePreviewAlignment === 'left' ? 'bg-amber-honey/20 text-amber-honey' : 'text-white/70 hover:text-white hover:bg-white/5'}`}
                                 title="Alinear Izquierda"
                               >
                                 <AlignLeft size={14} />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => executeCommand('justifyCenter')}
-                                className="w-8 h-8 rounded-lg text-white/70 hover:text-white hover:bg-white/5 flex items-center justify-center"
+                                onClick={() => handleAlignCommand('center')}
+                                className={`min-w-[36px] min-h-[36px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-colors ${editorActiveTab === 'body' && activePreviewAlignment === 'center' ? 'bg-amber-honey/20 text-amber-honey' : 'text-white/70 hover:text-white hover:bg-white/5'}`}
                                 title="Alinear Centro"
                               >
                                 <AlignCenter size={14} />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => executeCommand('justifyRight')}
-                                className="w-8 h-8 rounded-lg text-white/70 hover:text-white hover:bg-white/5 flex items-center justify-center"
+                                onClick={() => handleAlignCommand('right')}
+                                className={`min-w-[36px] min-h-[36px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-colors ${editorActiveTab === 'body' && activePreviewAlignment === 'right' ? 'bg-amber-honey/20 text-amber-honey' : 'text-white/70 hover:text-white hover:bg-white/5'}`}
                                 title="Alinear Derecha"
                               >
                                 <AlignRight size={14} />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => executeCommand('justifyFull')}
-                                className="w-8 h-8 rounded-lg text-white/70 hover:text-white hover:bg-white/5 flex items-center justify-center"
+                                onClick={() => handleAlignCommand('justify')}
+                                className={`min-w-[36px] min-h-[36px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-colors ${editorActiveTab === 'body' && activePreviewAlignment === 'justify' ? 'bg-amber-honey/20 text-amber-honey' : 'text-white/70 hover:text-white hover:bg-white/5'}`}
                                 title="Justificar"
                               >
                                 <AlignJustify size={14} />
@@ -7814,7 +7942,7 @@ export default function AdminDashboard() {
                                   type="button"
                                   onClick={() => adjustEditorFontSize(-2)}
                                   aria-label="Reducir tamaño de fuente"
-                                  className="px-2 h-8 text-white/80 hover:text-amber-honey hover:bg-white/10 flex items-center justify-center text-[11px] font-black transition-colors"
+                                  className="px-2.5 h-9 sm:h-8 text-white/80 hover:text-amber-honey hover:bg-white/10 flex items-center justify-center text-[11px] font-black transition-colors"
                                   title="Reducir tamaño de fuente (A-)"
                                 >
                                   A-
@@ -7826,11 +7954,35 @@ export default function AdminDashboard() {
                                   type="button"
                                   onClick={() => adjustEditorFontSize(2)}
                                   aria-label="Aumentar tamaño de fuente"
-                                  className="px-2 h-8 text-white/80 hover:text-amber-honey hover:bg-white/10 flex items-center justify-center text-xs font-black transition-colors"
+                                  className="px-2.5 h-9 sm:h-8 text-white/80 hover:text-amber-honey hover:bg-white/10 flex items-center justify-center text-xs font-black transition-colors"
                                   title="Aumentar tamaño de fuente (A+)"
                                 >
                                   A+
                                 </button>
+                              </div>
+
+                              <div className="flex items-center gap-1 bg-black/30 border border-white/10 rounded-lg px-1.5 h-9 sm:h-8" title="Color de texto (selección o sección activa)">
+                                <input
+                                  type="color"
+                                  aria-label="Color del texto"
+                                  value={
+                                    (editorActiveTab === 'title' ? campTitleTextColor : editorActiveTab === 'footer' ? campFooterTextColor : campBodyTextColor).startsWith('#')
+                                      ? (editorActiveTab === 'title' ? campTitleTextColor : editorActiveTab === 'footer' ? campFooterTextColor : campBodyTextColor)
+                                      : '#F4F6F0'
+                                  }
+                                  onChange={(e) => applyEditorTextColor(e.target.value)}
+                                  className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer p-0"
+                                />
+                                {(editorActiveTab === 'title' ? campTitleTextColor : editorActiveTab === 'footer' ? campFooterTextColor : campBodyTextColor) && (
+                                  <button
+                                    type="button"
+                                    onClick={resetActiveSectionTextColor}
+                                    className="text-[9px] font-bold text-white/60 hover:text-amber-honey px-1"
+                                    title="Restaurar color de plantilla"
+                                  >
+                                    Auto
+                                  </button>
+                                )}
                               </div>
 
                               <div className="w-px h-6 bg-white/10 mx-1" />
@@ -8334,28 +8486,37 @@ export default function AdminDashboard() {
                         </div>
                       )}
 
-                      {/* CATEGORY 4: SPACING & BOX STYLES */}
+                      {/* CATEGORY 4: STRUCTURAL SPACING & CONTAINER GEOMETRY */}
                       {settingsTab === 'sections' && (
-                        <div className="space-y-6">
-                          <div className="bg-[#121915]/50 border border-amber-honey/10 p-4 rounded-xl space-y-2">
-                            <p className="text-[10px] text-amber-honey font-bold uppercase tracking-wider">
-                              Sección activa: <span className="underline italic text-[#F4F6F0]">{editorActiveTab === 'title' ? 'Título' : editorActiveTab === 'footer' ? 'Pie' : 'Cuerpo'}</span>
-                            </p>
-                            <p className="text-[8px] text-[#F4F6F0]/40 uppercase tracking-widest leading-normal">
-                              Usa las pestañas superiores de la categoría "Contenido" para cambiar qué sección estás personalizando.
-                            </p>
+                        <div id="campaign-tabpanel-sections" role="tabpanel" aria-labelledby="campaign-tab-sections" className="space-y-5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#121915]/60 border border-amber-honey/15 p-3.5 rounded-2xl">
+                            <div className="space-y-1">
+                              <p className="text-[10px] text-amber-honey font-black uppercase tracking-wider">
+                                Contenedores y Márgenes Estructurales
+                              </p>
+                              <p className="text-[9px] text-[#F4F6F0]/55 leading-snug">
+                                Ajusta anchos, rellenos y bordes de las cajas. El tamaño, color y alineación del texto se editan directamente en <span className="text-[#F4F6F0] font-bold">Contenido (RichText)</span>.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={resetCampaignSpacingDefaults}
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/5 hover:bg-amber-honey/15 border border-white/10 hover:border-amber-honey/40 text-[9px] font-black uppercase tracking-wider text-[#F4F6F0]/80 hover:text-amber-honey transition-all shrink-0"
+                            >
+                              Restaurar espaciado
+                            </button>
                           </div>
 
                           {/* CONFIGURACIÓN GENERAL DE LA TARJETA */}
                           <div className="bg-white/5 border border-white/10 p-4 rounded-2xl space-y-4">
-                            <span className="text-[9px] text-amber-honey uppercase tracking-widest font-black block border-b border-white/5 pb-1">Configuración General de la Tarjeta</span>
+                            <span className="text-[9px] text-amber-honey uppercase tracking-widest font-black block border-b border-white/5 pb-1">Contenedor Principal (Tarjeta)</span>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
                               <div className="space-y-1">
                                 <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">Ancho Máximo (Escritorio)</label>
                                 <select
                                   value={campCardMaxWidthDesktop}
                                   onChange={e => setCampCardMaxWidthDesktop(e.target.value)}
-                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                  className="w-full min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
                                 >
                                   <option value="600px">Clásico Compacto (600px)</option>
                                   <option value="640px">Estándar Newsletter (640px)</option>
@@ -8365,7 +8526,7 @@ export default function AdminDashboard() {
                               </div>
                               <div className="space-y-1">
                                 <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block">
-                                  Relleno de Tarjeta ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
+                                  Márgenes Internos ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
                                 </label>
                                 <select
                                   value={
@@ -8378,7 +8539,7 @@ export default function AdminDashboard() {
                                     else if (previewViewport === 'tablet') setCampCardPaddingTablet(e.target.value);
                                     else setCampCardPaddingMobile(e.target.value);
                                   }}
-                                  className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                  className="w-full min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
                                 >
                                   {(previewViewport === 'desktop'
                                     ? [
@@ -8408,50 +8569,51 @@ export default function AdminDashboard() {
                             </div>
                           </div>
 
+                          {/* Selector de Bloque para espaciado de sección */}
+                          <div className="flex bg-white/5 border border-white/10 rounded-2xl p-1 gap-1">
+                            {[
+                              { id: 'title', label: 'Caja Título' },
+                              { id: 'body', label: 'Caja Cuerpo' },
+                              { id: 'footer', label: 'Caja Pie' },
+                            ].map(sec => (
+                              <button
+                                key={sec.id}
+                                type="button"
+                                onClick={() => setEditorActiveTab(sec.id as any)}
+                                className={`flex-1 min-h-[38px] py-2 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${editorActiveTab === sec.id
+                                  ? 'bg-amber-honey text-[#030303] shadow-sm'
+                                  : 'text-[#F4F6F0]/60 hover:text-[#F4F6F0] hover:bg-white/5'
+                                  }`}
+                              >
+                                {sec.label}
+                              </button>
+                            ))}
+                          </div>
+
                           {editorActiveTab === 'title' && (
                             <div className="space-y-4">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Color del Texto del Título</label>
-                                  <div className="flex gap-2 items-center">
-                                    <input
-                                      type="color"
-                                      value={campTitleTextColor.startsWith('#') ? campTitleTextColor : '#ffffff'}
-                                      onChange={e => setCampTitleTextColor(e.target.value)}
-                                      className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
-                                    />
-                                    <input
-                                      type="text"
-                                      value={campTitleTextColor}
-                                      onChange={e => setCampTitleTextColor(e.target.value)}
-                                      placeholder="#ffffff"
-                                      className="flex-1 bg-white/5 text-[#F4F6F0] border border-white/10 rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-amber-honey transition-all"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Color de Fondo del Título</label>
-                                  <div className="flex gap-2 items-center">
-                                    <input
-                                      type="color"
-                                      value={campTitleBgColor.startsWith('#') ? campTitleBgColor : '#000000'}
-                                      onChange={e => setCampTitleBgColor(e.target.value)}
-                                      className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
-                                    />
-                                    <select
-                                      value={campTitleBgColor}
-                                      onChange={e => setCampTitleBgColor(e.target.value)}
-                                      className="flex-1 bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                    >
-                                      <option value="transparent">Transparente</option>
-                                      <option value="#080C0A">Negro Carbon (#080C0A)</option>
-                                      <option value="#0c0f0d">Verde Oscuro (#0c0f0d)</option>
-                                      <option value="rgba(229, 169, 59, 0.1)">Ámbar Translúcido</option>
-                                      {campTitleBgColor.startsWith('#') && !['#080C0A', '#0c0f0d'].includes(campTitleBgColor) && (
-                                        <option value={campTitleBgColor}>Personalizado: {campTitleBgColor}</option>
-                                      )}
-                                    </select>
-                                  </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Fondo de Caja del Título</label>
+                                <div className="flex gap-2 items-center">
+                                  <input
+                                    type="color"
+                                    value={campTitleBgColor.startsWith('#') ? campTitleBgColor : '#000000'}
+                                    onChange={e => setCampTitleBgColor(e.target.value)}
+                                    className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
+                                  />
+                                  <select
+                                    value={campTitleBgColor}
+                                    onChange={e => setCampTitleBgColor(e.target.value)}
+                                    className="flex-1 min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                  >
+                                    <option value="transparent">Transparente</option>
+                                    <option value="#080C0A">Negro Carbon (#080C0A)</option>
+                                    <option value="#0c0f0d">Verde Oscuro (#0c0f0d)</option>
+                                    <option value="rgba(229, 169, 59, 0.1)">Ámbar Translúcido</option>
+                                    {campTitleBgColor.startsWith('#') && !['#080C0A', '#0c0f0d'].includes(campTitleBgColor) && (
+                                      <option value={campTitleBgColor}>Personalizado: {campTitleBgColor}</option>
+                                    )}
+                                  </select>
                                 </div>
                               </div>
 
@@ -8471,7 +8633,7 @@ export default function AdminDashboard() {
                                       else if (previewViewport === 'tablet') setCampTitlePaddingTablet(e.target.value);
                                       else setCampTitlePaddingMobile(e.target.value);
                                     }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                    className="w-full min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
                                   >
                                     <option value="0px">Ninguno (0px)</option>
                                     <option value="10px">Sutil (10px)</option>
@@ -8494,42 +8656,12 @@ export default function AdminDashboard() {
                                       else if (previewViewport === 'tablet') setCampTitleRadiusTablet(e.target.value);
                                       else setCampTitleRadiusMobile(e.target.value);
                                     }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                    className="w-full min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
                                   >
                                     <option value="0px">Recto (0px)</option>
                                     <option value="8px">Sutil (8px)</option>
                                     <option value="16px">Elegante (16px)</option>
                                     <option value="24px">Muy Redondo (24px)</option>
-                                  </select>
-                                </div>
-                              </div>
-
-                              <div className="space-y-3 pt-2 border-t border-white/5">
-                                <div className="space-y-1 animate-fade-in">
-                                  <label className="text-[9px] text-amber-honey uppercase tracking-widest font-black block">
-                                    Tamaño de Letra del Título ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
-                                  </label>
-                                  <select
-                                    value={
-                                      previewViewport === 'desktop' ? campTitleFontSizeDesktop :
-                                        previewViewport === 'tablet' ? campTitleFontSizeTablet :
-                                          campTitleFontSizeMobile
-                                    }
-                                    onChange={e => {
-                                      if (previewViewport === 'desktop') setCampTitleFontSizeDesktop(e.target.value);
-                                      else if (previewViewport === 'tablet') setCampTitleFontSizeTablet(e.target.value);
-                                      else setCampTitleFontSizeMobile(e.target.value);
-                                    }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                  >
-                                    {(previewViewport === 'desktop'
-                                      ? ['20px', '24px', '26px', '30px', '36px', '42px']
-                                      : previewViewport === 'tablet'
-                                        ? ['18px', '20px', '22px', '26px', '30px']
-                                        : ['16px', '18px', '20px', '24px']
-                                    ).map(sz => (
-                                      <option key={sz} value={sz}>{sz}</option>
-                                    ))}
                                   </select>
                                 </div>
                               </div>
@@ -8560,48 +8692,28 @@ export default function AdminDashboard() {
 
                           {editorActiveTab === 'body' && (
                             <div className="space-y-4">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Color del Texto del Poema</label>
-                                  <div className="flex gap-2 items-center">
-                                    <input
-                                      type="color"
-                                      value={campBodyTextColor.startsWith('#') ? campBodyTextColor : '#f4f6f0'}
-                                      onChange={e => setCampBodyTextColor(e.target.value)}
-                                      className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
-                                    />
-                                    <input
-                                      type="text"
-                                      value={campBodyTextColor}
-                                      onChange={e => setCampBodyTextColor(e.target.value)}
-                                      placeholder="Defecto de Plantilla"
-                                      className="flex-1 bg-white/5 text-[#F4F6F0] border border-white/10 rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-amber-honey transition-all"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Color de Fondo del Poema</label>
-                                  <div className="flex gap-2 items-center">
-                                    <input
-                                      type="color"
-                                      value={campBodyBgColor.startsWith('#') ? campBodyBgColor : '#000000'}
-                                      onChange={e => setCampBodyBgColor(e.target.value)}
-                                      className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
-                                    />
-                                    <select
-                                      value={campBodyBgColor}
-                                      onChange={e => setCampBodyBgColor(e.target.value)}
-                                      className="flex-1 bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                    >
-                                      <option value="transparent">Transparente</option>
-                                      <option value="#080C0A">Negro Carbon (#080C0A)</option>
-                                      <option value="#0c0f0d">Verde Oscuro (#0c0f0d)</option>
-                                      <option value="rgba(229, 169, 59, 0.06)">Ámbar Translúcido</option>
-                                      {campBodyBgColor.startsWith('#') && !['#080C0A', '#0c0f0d'].includes(campBodyBgColor) && (
-                                        <option value={campBodyBgColor}>Personalizado: {campBodyBgColor}</option>
-                                      )}
-                                    </select>
-                                  </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Fondo de Caja del Cuerpo</label>
+                                <div className="flex gap-2 items-center">
+                                  <input
+                                    type="color"
+                                    value={campBodyBgColor.startsWith('#') ? campBodyBgColor : '#000000'}
+                                    onChange={e => setCampBodyBgColor(e.target.value)}
+                                    className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
+                                  />
+                                  <select
+                                    value={campBodyBgColor}
+                                    onChange={e => setCampBodyBgColor(e.target.value)}
+                                    className="flex-1 min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                  >
+                                    <option value="transparent">Transparente</option>
+                                    <option value="#080C0A">Negro Carbon (#080C0A)</option>
+                                    <option value="#0c0f0d">Verde Oscuro (#0c0f0d)</option>
+                                    <option value="rgba(229, 169, 59, 0.06)">Ámbar Translúcido</option>
+                                    {campBodyBgColor.startsWith('#') && !['#080C0A', '#0c0f0d'].includes(campBodyBgColor) && (
+                                      <option value={campBodyBgColor}>Personalizado: {campBodyBgColor}</option>
+                                    )}
+                                  </select>
                                 </div>
                               </div>
 
@@ -8621,7 +8733,7 @@ export default function AdminDashboard() {
                                       else if (previewViewport === 'tablet') setCampBodyPaddingTablet(e.target.value);
                                       else setCampBodyPaddingMobile(e.target.value);
                                     }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                    className="w-full min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
                                   >
                                     <option value="0px">Ninguno (0px)</option>
                                     <option value="12px">Sutil (12px)</option>
@@ -8644,66 +8756,12 @@ export default function AdminDashboard() {
                                       else if (previewViewport === 'tablet') setCampBodyRadiusTablet(e.target.value);
                                       else setCampBodyRadiusMobile(e.target.value);
                                     }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                    className="w-full min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
                                   >
                                     <option value="0px">Recto (0px)</option>
                                     <option value="12px">Sutil (12px)</option>
                                     <option value="20px">Elegante (20px)</option>
                                     <option value="32px">Muy Redondo (32px)</option>
-                                  </select>
-                                </div>
-                              </div>
-
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">
-                                    Alineación del Poema ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
-                                  </label>
-                                  <select
-                                    value={
-                                      previewViewport === 'desktop' ? campBodyAlignment :
-                                        previewViewport === 'tablet' ? campBodyAlignmentTablet :
-                                          campBodyAlignmentMobile
-                                    }
-                                    onChange={e => {
-                                      if (previewViewport === 'desktop') setCampBodyAlignment(e.target.value);
-                                      else if (previewViewport === 'tablet') setCampBodyAlignmentTablet(e.target.value);
-                                      else setCampBodyAlignmentMobile(e.target.value);
-                                    }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                  >
-                                    <option value="center">Centrado (Por Defecto)</option>
-                                    <option value="left">Izquierda</option>
-                                    <option value="justify">Justificado</option>
-                                    <option value="right">Derecha</option>
-                                  </select>
-                                </div>
-
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">
-                                    Tamaño de Letra del Poema ({previewViewport === 'desktop' ? 'Escritorio' : previewViewport === 'tablet' ? 'Tablet' : 'Móvil'})
-                                  </label>
-                                  <select
-                                    value={
-                                      previewViewport === 'desktop' ? campBodyFontSizeDesktop :
-                                        previewViewport === 'tablet' ? campBodyFontSizeTablet :
-                                          campBodyFontSizeMobile
-                                    }
-                                    onChange={e => {
-                                      if (previewViewport === 'desktop') setCampBodyFontSizeDesktop(e.target.value);
-                                      else if (previewViewport === 'tablet') setCampBodyFontSizeTablet(e.target.value);
-                                      else setCampBodyFontSizeMobile(e.target.value);
-                                    }}
-                                    className="w-full bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                  >
-                                    {(previewViewport === 'desktop'
-                                      ? ['14px', '15px', '16px', '17px', '18px', '19px', '20px', '21px', '22px', '24px']
-                                      : previewViewport === 'tablet'
-                                        ? ['13px', '14px', '15px', '16px', '17px', '18px', '20px']
-                                        : ['12px', '13px', '14px', '15px', '16px', '18px']
-                                    ).map(sz => (
-                                      <option key={sz} value={sz}>{sz}</option>
-                                    ))}
                                   </select>
                                 </div>
                               </div>
@@ -8734,48 +8792,28 @@ export default function AdminDashboard() {
 
                           {editorActiveTab === 'footer' && (
                             <div className="space-y-4">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Color del Texto de Pie</label>
-                                  <div className="flex gap-2 items-center">
-                                    <input
-                                      type="color"
-                                      value={campFooterTextColor.startsWith('#') ? campFooterTextColor : '#888888'}
-                                      onChange={e => setCampFooterTextColor(e.target.value)}
-                                      className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
-                                    />
-                                    <input
-                                      type="text"
-                                      value={campFooterTextColor}
-                                      onChange={e => setCampFooterTextColor(e.target.value)}
-                                      placeholder="Defecto de Plantilla"
-                                      className="flex-1 bg-white/5 text-[#F4F6F0] border border-white/10 rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-amber-honey transition-all"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="space-y-1">
-                                  <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Color de Fondo de Pie</label>
-                                  <div className="flex gap-2 items-center">
-                                    <input
-                                      type="color"
-                                      value={campFooterBgColor.startsWith('#') ? campFooterBgColor : '#000000'}
-                                      onChange={e => setCampFooterBgColor(e.target.value)}
-                                      className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
-                                    />
-                                    <select
-                                      value={campFooterBgColor}
-                                      onChange={e => setCampFooterBgColor(e.target.value)}
-                                      className="flex-1 bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
-                                    >
-                                      <option value="transparent">Transparente</option>
-                                      <option value="#080C0A">Negro Carbon (#080C0A)</option>
-                                      <option value="#0c0f0d">Verde Oscuro (#0c0f0d)</option>
-                                      <option value="rgba(229, 169, 59, 0.05)">Ámbar Translúcido</option>
-                                      {campFooterBgColor.startsWith('#') && !['#080C0A', '#0c0f0d'].includes(campFooterBgColor) && (
-                                        <option value={campFooterBgColor}>Personalizado: {campFooterBgColor}</option>
-                                      )}
-                                    </select>
-                                  </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] text-[#F4F6F0]/60 uppercase tracking-widest font-black block pl-1">Fondo de Caja de Pie</label>
+                                <div className="flex gap-2 items-center">
+                                  <input
+                                    type="color"
+                                    value={campFooterBgColor.startsWith('#') ? campFooterBgColor : '#000000'}
+                                    onChange={e => setCampFooterBgColor(e.target.value)}
+                                    className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer p-0 overflow-hidden"
+                                  />
+                                  <select
+                                    value={campFooterBgColor}
+                                    onChange={e => setCampFooterBgColor(e.target.value)}
+                                    className="flex-1 min-h-[40px] bg-[#121915] border border-white/10 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-honey text-[#F4F6F0]"
+                                  >
+                                    <option value="transparent">Transparente</option>
+                                    <option value="#080C0A">Negro Carbon (#080C0A)</option>
+                                    <option value="#0c0f0d">Verde Oscuro (#0c0f0d)</option>
+                                    <option value="rgba(229, 169, 59, 0.05)">Ámbar Translúcido</option>
+                                    {campFooterBgColor.startsWith('#') && !['#080C0A', '#0c0f0d'].includes(campFooterBgColor) && (
+                                      <option value={campFooterBgColor}>Personalizado: {campFooterBgColor}</option>
+                                    )}
+                                  </select>
                                 </div>
                               </div>
 
@@ -8909,7 +8947,6 @@ export default function AdminDashboard() {
                                 >
                                   <option value="left">Izquierda</option>
                                   <option value="center">Centro</option>
-                                  <option value="right">Derecha</option>
                                 </select>
                               </div>
                             </div>
@@ -9239,18 +9276,18 @@ export default function AdminDashboard() {
                         </div>
                       )}
 
-                      <div className="flex gap-4 justify-end pt-4 border-t border-white/10">
+                      <div className="sticky bottom-0 z-20 -mx-1 px-1 py-3 bg-[#0C0F0D]/90 backdrop-blur-md flex gap-3 justify-end border-t border-white/10">
                         <button
                           type="button"
                           onClick={() => setIsCampaignModalOpen(false)}
-                          className="px-6 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-black uppercase tracking-widest transition-all text-[#F4F6F0]/80"
+                          className="min-h-[44px] sm:min-h-0 px-5 sm:px-6 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-black uppercase tracking-widest transition-all text-[#F4F6F0]/80"
                         >
                           Cancelar
                         </button>
                         <button
                           type="submit"
                           disabled={campLoading}
-                          className="px-8 py-3 bg-amber-honey text-[#1E2B22] rounded-xl text-xs font-black uppercase tracking-widest shadow-lg shadow-amber-honey/15 disabled:opacity-50 transition-all hover:bg-amber-gold"
+                          className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-6 sm:px-8 py-3 bg-amber-honey text-[#1E2B22] rounded-xl text-xs font-black uppercase tracking-widest shadow-lg shadow-amber-honey/15 disabled:opacity-50 transition-all hover:bg-amber-gold"
                         >
                           {campLoading ? 'Procesando...' : campId ? 'Actualizar Campaña' : 'Crear Campaña'}
                         </button>
@@ -9424,8 +9461,8 @@ export default function AdminDashboard() {
                                 fontFamily: resolveFontStack(campTitleFontFamily),
                                 boxSizing: 'border-box'
                               }}>
-                                {campEmailTitle ? (
-                                  <span dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(campEmailTitle) }} />
+                                {compiledPreviewTitleHtml ? (
+                                  <span dangerouslySetInnerHTML={{ __html: compiledPreviewTitleHtml }} />
                                 ) : (
                                   campSubject || '(Sin Asunto)'
                                 )}
@@ -9454,7 +9491,7 @@ export default function AdminDashboard() {
                                     maxWidth: '100%',
                                     wordBreak: 'break-word'
                                   }}
-                                  dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(formatCampaignText(campPoemText, campTextMode, previewViewport === 'mobile' ? campBodyAlignmentMobile : previewViewport === 'tablet' ? campBodyAlignmentTablet : campBodyAlignment) || '<i>El cuerpo del poema aparecerá aquí...</i>') }}
+                                  dangerouslySetInnerHTML={{ __html: compiledPreviewBodyHtml }}
                                 />
                               </div>
 
@@ -9556,8 +9593,8 @@ export default function AdminDashboard() {
                                 fontFamily: resolveFontStack(campFooterFontFamily),
                                 boxSizing: 'border-box'
                               }}>
-                                {campFooterText ? (
-                                  <div style={{ margin: '0 0 4px 0' }} dangerouslySetInnerHTML={{ __html: sanitizePreviewHtml(campFooterText) }} />
+                                {compiledPreviewFooterHtml ? (
+                                  <div style={{ margin: '0 0 4px 0' }} dangerouslySetInnerHTML={{ __html: compiledPreviewFooterHtml }} />
                                 ) : (
                                   <p style={{ margin: '0 0 4px 0' }}>Recibiste este correo porque eres parte del club de Ms Ambar.</p>
                                 )}
