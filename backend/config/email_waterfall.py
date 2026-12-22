@@ -157,6 +157,40 @@ def is_brevo_webhook_event_duplicate(event_id: str, ttl_seconds: int = 86400) ->
     return not is_new
 
 
+def is_ses_circuit_open(sub_provider: str) -> bool:
+    """Return True if SES sub-provider ('v2' or 'smtp') is temporarily tripped due to config/auth error."""
+    if getattr(settings, 'TESTING', False):
+        return False
+    return bool(cache.get(f"ses:circuit_open:{sub_provider}"))
+
+
+def trip_ses_circuit(sub_provider: str, reason: str = "", ttl_seconds: int = 300) -> None:
+    """Open SES sub-provider circuit briefly on permanent auth/identity errors to avoid per-recipient latency."""
+    if getattr(settings, 'TESTING', False):
+        return
+    key = f"ses:circuit_open:{sub_provider}"
+    if cache.add(key, 1, timeout=ttl_seconds):
+        logger.warning(
+            f"[WATERFALL] [SES CIRCUIT OPEN] provider=aws_ses_{sub_provider} ttl={ttl_seconds}s reason={reason[:180]}"
+        )
+
+
+def is_ses_config_error(exc: Exception) -> bool:
+    """Detect permanent SES configuration/auth/identity errors that affect all recipients."""
+    msg = str(exc or "").lower()
+    markers = (
+        "invalidsignatureexception",
+        "signaturedoesnotmatch",
+        "invalidclienttokenid",
+        "unrecognizedclientexception",
+        "authentication credentials invalid",
+        "535",
+        "email address is not verified",
+        "identity is not verified",
+    )
+    return any(m in msg for m in markers)
+
+
 def dispatch_email_async(email_message) -> threading.Thread:
     """
     Despacha un objeto EmailMultiAlternatives / EmailMessage en segundo plano no bloqueante.

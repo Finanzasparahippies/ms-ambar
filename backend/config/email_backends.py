@@ -7,6 +7,9 @@ from config.email_waterfall import (
     get_brevo_sent_count,
     reserve_brevo_quota,
     release_brevo_quota,
+    is_ses_circuit_open,
+    trip_ses_circuit,
+    is_ses_config_error,
 )
 from config.email_deliverability import (
     STREAM_TRANSACTIONAL,
@@ -161,7 +164,7 @@ class FailoverEmailBackend(BaseEmailBackend):
             ses_from = original_from if preserve_sender else getattr(settings, 'SES_DEFAULT_FROM_EMAIL', getattr(settings, 'DEFAULT_FROM_EMAIL', original_from))
 
             # Prioridad 2A: SDK boto3 SES v2 con Raw MIME RFC 822 (Adjuntos QR/PDF)
-            if boto3 and aws_key and aws_secret and not getattr(settings, 'TESTING', False):
+            if boto3 and aws_key and aws_secret and not getattr(settings, 'TESTING', False) and not is_ses_circuit_open('v2'):
                 try:
                     logger.info(f"[WATERFALL] [AWS SES v2] Despachando vía boto3 Raw MIME")
                     aws_region = getattr(settings, 'AWS_REGION_NAME', 'us-east-1')
@@ -200,6 +203,8 @@ class FailoverEmailBackend(BaseEmailBackend):
                     sent_count += 1
                     sent_this_msg = True
                 except ClientError as ce:
+                    if is_ses_config_error(ce):
+                        trip_ses_circuit('v2', str(ce))
                     log_email_event(
                         status='failed_failover',
                         stream_type=stream_type,
@@ -225,7 +230,7 @@ class FailoverEmailBackend(BaseEmailBackend):
                     msg.from_email = original_from
 
             # Prioridad 2B: Fallback a SES SMTP estándar (o en tests unitarios con mocks)
-            if not sent_this_msg and ses_user and ses_pass:
+            if not sent_this_msg and ses_user and ses_pass and not is_ses_circuit_open('smtp'):
                 try:
                     msg.from_email = ses_from
                     self._send_via_smtp_with_retry({
@@ -249,6 +254,8 @@ class FailoverEmailBackend(BaseEmailBackend):
                     sent_count += 1
                     sent_this_msg = True
                 except Exception as ses_smtp_err:
+                    if is_ses_config_error(ses_smtp_err):
+                        trip_ses_circuit('smtp', str(ses_smtp_err))
                     log_email_event(
                         status='failed_failover',
                         stream_type=stream_type,

@@ -26,6 +26,9 @@ from config.email_waterfall import (
     reserve_brevo_quota,
     release_brevo_quota,
     set_brevo_quota_full,
+    is_ses_circuit_open,
+    trip_ses_circuit,
+    is_ses_config_error,
 )
 from config.email_deliverability import (
     STREAM_MARKETING,
@@ -151,7 +154,7 @@ def send_mail_waterfall(
         ses_from = resolved_from or getattr(settings, 'SES_DEFAULT_FROM_EMAIL', settings.DEFAULT_FROM_EMAIL)
 
         # 2A: boto3 SES v2 API (preferred in production)
-        if boto3 and aws_key and aws_secret:
+        if boto3 and aws_key and aws_secret and not is_ses_circuit_open('v2'):
             try:
                 ses_client = boto3.client(
                     'sesv2',
@@ -185,6 +188,8 @@ def send_mail_waterfall(
                 success_providers.append("Amazon SES")
                 ses_sent = True
             except ClientError as ce:
+                if is_ses_config_error(ce):
+                    trip_ses_circuit('v2', str(ce))
                 log_email_event(
                     status='failed_failover',
                     stream_type=stream,
@@ -206,7 +211,7 @@ def send_mail_waterfall(
                 last_error = ses_e
 
         # 2B: Fallback to SES SMTP if SES v2 is unconfigured, in TESTING, or failed
-        if not ses_sent and ses_user and ses_pass:
+        if not ses_sent and ses_user and ses_pass and not is_ses_circuit_open('smtp'):
             try:
                 backend_class = 'django.core.mail.backends.locmem.EmailBackend' if getattr(settings, 'TESTING', False) else 'django.core.mail.backends.smtp.EmailBackend'
                 ses_conn = get_connection(
@@ -231,6 +236,8 @@ def send_mail_waterfall(
                 success_providers.append("Amazon SES")
                 ses_sent = True
             except Exception as ses_smtp_e:
+                if is_ses_config_error(ses_smtp_e):
+                    trip_ses_circuit('smtp', str(ses_smtp_e))
                 log_email_event(
                     status='failed_failover',
                     stream_type=stream,
