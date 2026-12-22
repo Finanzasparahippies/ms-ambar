@@ -1059,7 +1059,10 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
 
         # Ensure every inline <img> is responsive (max-width: 100%, height: auto, class="email-inline-img")
         def _enhance_img(img_match):
-            attrs = img_match.group(1)
+            attrs = img_match.group(1).rstrip()
+            is_self_closing = attrs.endswith('/')
+            if is_self_closing:
+                attrs = attrs[:-1].rstrip()
             if 'email-inline-img' not in attrs:
                 if re.search(r'\bclass\s*=', attrs, re.IGNORECASE):
                     attrs = re.sub(r'\bclass\s*=\s*(["\'])([^"\']*)\1', r'class=\1\2 email-inline-img\1', attrs, count=1, flags=re.IGNORECASE)
@@ -1079,7 +1082,7 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
                     attrs = attrs[:style_m.start()] + f'style={quote_char}{new_style}{quote_char}' + attrs[style_m.end():]
             else:
                 attrs += ' style="max-width: 100%; height: auto; display: block; margin: 0 auto;"'
-            return f'<img{attrs}>'
+            return f'<img{attrs} />'
 
         return re.sub(r'<img\b([^>]*)>', _enhance_img, html_fragment, flags=re.IGNORECASE)
 
