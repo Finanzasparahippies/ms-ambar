@@ -2,6 +2,7 @@ import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
 import { EmailBackgroundPalette } from '../../components/dashboard/EmailBackgroundPalette';
 import { InlineEmailBlockModal } from '../../components/dashboard/InlineEmailBlockModal';
+import { CampaignQueueModal } from '../../components/dashboard/CampaignQueueModal';
 import {
   getTemplatePresetColors,
   isLightColor,
@@ -45,6 +46,7 @@ import {
   Layers,
   Link2,
   List,
+  ListChecks,
   ListOrdered,
   Loader2,
   Mail,
@@ -758,6 +760,7 @@ export default function AdminDashboard() {
   const [sendingCampaignId, setSendingCampaignId] = useState<number | null>(null);
   const [testingCampaignId, setTestingCampaignId] = useState<number | null>(null);
   const [scheduleModalCampaign, setScheduleModalCampaign] = useState<Campaign | null>(null);
+  const [queueModalCampaign, setQueueModalCampaign] = useState<Campaign | null>(null);
   const [scheduleDateTimeLocal, setScheduleDateTimeLocal] = useState('');
   const [scheduleTimezone, setScheduleTimezone] = useState('America/Mexico_City');
   const [schedulingLoading, setSchedulingLoading] = useState(false);
@@ -6866,6 +6869,14 @@ export default function AdminDashboard() {
                               </button>
 
                               <button
+                                onClick={() => setQueueModalCampaign(c)}
+                                className="px-3 py-2 bg-white/5 hover:bg-amber-honey/15 border border-white/10 hover:border-amber-honey/30 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1 text-[#F4F6F0]/80 hover:text-amber-honey"
+                                title="Ver cola de envío y checklist de destinatarios"
+                              >
+                                <ListChecks size={11} /> Cola
+                              </button>
+
+                              <button
                                 onClick={() => openCampaignEditModal(c)}
                                 disabled={c.status === 'PROCESSING'}
                                 className="w-10 h-10 bg-white/5 hover:bg-amber-honey/10 border border-white/10 hover:border-amber-honey/30 rounded-xl flex items-center justify-center text-[#F4F6F0]/60 hover:text-amber-honey transition-all disabled:opacity-40"
@@ -10307,6 +10318,17 @@ export default function AdminDashboard() {
         onInsertHtml={(html) => {
           insertHtmlIntoEditor(html);
         }}
+      />
+
+      {/* Campaign Queue & Recipient Checklist Modal */}
+      <CampaignQueueModal
+        campaignId={queueModalCampaign?.id ?? null}
+        campaignSubject={queueModalCampaign?.subject ?? ''}
+        apiUrl={API_URL}
+        onClose={() => setQueueModalCampaign(null)}
+        onDispatched={() => fetchTabData('campaigns')}
+        showToast={showToast}
+        showConfirm={showConfirm}
       />
 
       {/* Schedule / Reschedule Campaign Modal */}

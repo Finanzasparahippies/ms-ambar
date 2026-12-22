@@ -6,12 +6,21 @@ from rest_framework.throttling import UserRateThrottle
 import html as html_lib
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import close_old_connections, transaction
 from django.db.models import Q
 from django.utils.html import strip_tags
 from django.conf import settings
 from django.utils import timezone
-from .models import Category, Post, NewsletterSubscriber, SESIdentityVerification, EmailCampaign, CampaignTemplateImage, MarketingList
+from .models import (
+    Category,
+    Post,
+    NewsletterSubscriber,
+    SESIdentityVerification,
+    EmailCampaign,
+    EmailCampaignRecipientLog,
+    CampaignTemplateImage,
+    MarketingList,
+)
 from .serializers import CategorySerializer, PostSerializer, NewsletterSubscriberSerializer, SESIdentityVerificationSerializer, EmailCampaignSerializer, CampaignTemplateImageSerializer, MarketingListSerializer
 from .scheduling import parse_and_validate_schedule, scrub_error_message
 from .utils import send_failover_email, set_brevo_quota_full
@@ -1491,58 +1500,136 @@ def get_campaign_html_template(campaign, sub_email, base_url=None):
     return html_content
 
 
-def send_campaign_emails(campaign, base_url=None):
-    if campaign.marketing_list:
-        subscribers = campaign.marketing_list.subscribers.filter(is_active=True)
-    else:
-        subscribers = NewsletterSubscriber.objects.filter(is_active=True)
+def send_campaign_emails(campaign, base_url=None, only_pending=True):
+    """
+    Despacha una campaña en segundo plano de forma idempotente usando EmailCampaignRecipientLog.
+    Si `only_pending=True`, omite los destinatarios ya registrados como `SENT` para continuar
+    la última ejecución sin duplicar correos.
+    """
+    close_old_connections()
+    try:
+        campaign = EmailCampaign.objects.filter(pk=campaign.id).first()
+        if not campaign:
+            return
 
-    if not subscribers.exists():
-        logger.warning(f"[CAMPAIGN DISPATCH] Campaign {campaign.id} has 0 active subscribers; skipping send.")
-        return
+        if campaign.marketing_list:
+            subscribers_qs = campaign.marketing_list.subscribers.filter(is_active=True).order_by('id')
+        else:
+            subscribers_qs = NewsletterSubscriber.objects.filter(is_active=True).order_by('id')
 
-    sent_count = 0
-    failed_count = 0
+        if not subscribers_qs.exists():
+            logger.warning(f"[CAMPAIGN DISPATCH] Campaign {campaign.id} has 0 active subscribers; skipping send.")
+            campaign.status = EmailCampaign.STATUS_FAILED
+            campaign.locked_by = ''
+            campaign.last_error = "No hay suscriptores activos en la audiencia seleccionada."
+            campaign.save(update_fields=['status', 'locked_by', 'last_error'])
+            return
 
-    clean_base = (
-        base_url
-        or getattr(settings, 'BACKEND_URL', '')
-        or getattr(settings, 'FRONTEND_URL', 'https://msambar.com')
-    ).rstrip('/')
-    for sub in subscribers:
-        html_content = get_campaign_html_template(campaign, sub.email, base_url=clean_base)
-        sub_token = getattr(sub, 'token', None) or str(sub.id)
-        unsub_url = f"{clean_base}/api/blog/subscribers/unsubscribe/?token={sub_token}"
-        text_content = html_to_clean_text(html_content)
+        already_sent_emails = set()
+        if only_pending:
+            already_sent_emails = {
+                e.strip().lower()
+                for e in EmailCampaignRecipientLog.objects.filter(
+                    campaign=campaign,
+                    status='SENT',
+                ).values_list('email', flat=True)
+            }
+
+        pending_subscribers = [
+            sub for sub in subscribers_qs.iterator()
+            if sub.email.strip().lower() not in already_sent_emails
+        ]
+
+        if not pending_subscribers:
+            campaign.sent_at = campaign.sent_at or timezone.now()
+            campaign.is_sent = True
+            campaign.status = EmailCampaign.STATUS_SENT
+            campaign.last_error = ''
+            campaign.locked_by = ''
+            campaign.save(update_fields=['sent_at', 'is_sent', 'status', 'last_error', 'locked_by'])
+            logger.info(f"[CAMPAIGN DISPATCH] Campaign {campaign.id} had 0 pending recipients; marked SENT.")
+            return
+
+        sent_count = 0
+        failed_count = 0
+        last_err_msg = ''
+
+        clean_base = (
+            base_url
+            or getattr(settings, 'BACKEND_URL', '')
+            or getattr(settings, 'FRONTEND_URL', 'https://msambar.com')
+        ).rstrip('/')
+
+        for sub in pending_subscribers:
+            normalized_email = sub.email.strip().lower()
+            html_content = get_campaign_html_template(campaign, normalized_email, base_url=clean_base)
+            sub_token = getattr(sub, 'token', None) or str(sub.id)
+            unsub_url = f"{clean_base}/api/blog/subscribers/unsubscribe/?token={sub_token}"
+            text_content = html_to_clean_text(html_content)
+            try:
+                unique_msg_id = build_aligned_message_id()
+                send_failover_email(
+                    campaign.subject,
+                    html_content,
+                    text_content,
+                    [normalized_email],
+                    unsubscribe_url=unsub_url,
+                    headers={'Message-ID': unique_msg_id},
+                    stream=STREAM_MARKETING,
+                )
+                EmailCampaignRecipientLog.objects.update_or_create(
+                    campaign=campaign,
+                    email=normalized_email,
+                    defaults={'status': 'SENT'},
+                )
+                sent_count += 1
+            except Exception as e:
+                failed_count += 1
+                last_err_msg = scrub_error_message(e)
+                EmailCampaignRecipientLog.objects.update_or_create(
+                    campaign=campaign,
+                    email=normalized_email,
+                    defaults={'status': 'FAILED'},
+                )
+                logger.error(
+                    f"[CAMPAIGN DISPATCH] campaign={campaign.id} recipient_failed error={last_err_msg}"
+                )
+
+        if failed_count == 0 and sent_count > 0:
+            campaign.sent_at = timezone.now()
+            campaign.is_sent = True
+            campaign.status = EmailCampaign.STATUS_SENT
+            campaign.last_error = ''
+            campaign.locked_by = ''
+            campaign.save(update_fields=['sent_at', 'is_sent', 'status', 'last_error', 'locked_by'])
+        elif failed_count > 0:
+            campaign.status = EmailCampaign.STATUS_FAILED
+            campaign.locked_by = ''
+            if sent_count > 0:
+                campaign.sent_at = campaign.sent_at or timezone.now()
+                campaign.is_sent = True
+                campaign.last_error = f"Envío parcial: {sent_count} enviados, {failed_count} fallidos ({last_err_msg})."
+                campaign.save(update_fields=['status', 'locked_by', 'sent_at', 'is_sent', 'last_error'])
+            else:
+                campaign.last_error = f"Fallaron {failed_count} envíos ({last_err_msg})."
+                campaign.save(update_fields=['status', 'locked_by', 'last_error'])
+
+        logger.info(
+            f"[CAMPAIGN DISPATCH] Campaign {campaign.id} finished (only_pending={only_pending}): "
+            f"sent={sent_count}, failed={failed_count}, skipped_already_sent={len(already_sent_emails)}"
+        )
+    except Exception as fatal_exc:
+        logger.error(f"[CAMPAIGN DISPATCH FATAL] campaign={getattr(campaign, 'id', '?')}: {fatal_exc}", exc_info=True)
         try:
-            unique_msg_id = build_aligned_message_id()
-            send_failover_email(
-                campaign.subject,
-                html_content,
-                text_content,
-                [sub.email],
-                unsubscribe_url=unsub_url,
-                headers={'Message-ID': unique_msg_id},
-                stream=STREAM_MARKETING,
+            EmailCampaign.objects.filter(pk=campaign.id).update(
+                status=EmailCampaign.STATUS_FAILED,
+                locked_by='',
+                last_error=scrub_error_message(fatal_exc),
             )
-            sent_count += 1
-        except Exception as e:
-            failed_count += 1
-            logger.error(f"Error sending campaign email to {sub.email} via all failover providers: {e}")
-
-    if sent_count > 0:
-        campaign.sent_at = timezone.now()
-        campaign.is_sent = True
-        campaign.status = EmailCampaign.STATUS_SENT
-        campaign.last_error = ''
-        campaign.locked_by = ''
-        campaign.save(update_fields=['sent_at', 'is_sent', 'status', 'last_error', 'locked_by'])
-    elif failed_count > 0:
-        campaign.status = EmailCampaign.STATUS_FAILED
-        campaign.locked_by = ''
-        campaign.last_error = f"Fallaron {failed_count} envíos."
-        campaign.save(update_fields=['status', 'locked_by', 'last_error'])
-    logger.info(f"[CAMPAIGN DISPATCH] Campaign {campaign.id} finished: sent={sent_count}, failed={failed_count}")
+        except Exception:
+            pass
+    finally:
+        close_old_connections()
 
 
 class MarketingListViewSet(viewsets.ModelViewSet):
@@ -1692,32 +1779,240 @@ class EmailCampaignViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         serializer.save(updated_by=self.request.user)
 
+    def _get_audience_queryset(self, campaign):
+        if campaign.marketing_list:
+            return campaign.marketing_list.subscribers.filter(is_active=True).order_by('id')
+        return NewsletterSubscriber.objects.filter(is_active=True).order_by('id')
+
     @action(detail=True, methods=['post'], throttle_classes=[CampaignDispatchThrottle])
     def send_campaign(self, request, pk=None):
-        campaign = self.get_object()
         allow_resend = bool(request.data.get('resend', False))
-        if campaign.status == EmailCampaign.STATUS_PROCESSING:
-            return Response({"error": "Esta campaña está siendo enviada en este momento."}, status=status.HTTP_409_CONFLICT)
-        if campaign.is_sent and not allow_resend:
-            return Response({"error": "Esta campaña ya ha sido enviada anteriormente. Usa 'Reenviar' o duplícala para reutilizarla."}, status=status.HTTP_400_BAD_REQUEST)
-
-        if campaign.marketing_list:
-            sub_count = campaign.marketing_list.subscribers.filter(is_active=True).count()
+        if 'only_pending' in request.data:
+            only_pending = bool(request.data.get('only_pending'))
         else:
-            sub_count = NewsletterSubscriber.objects.filter(is_active=True).count()
-        if sub_count == 0:
-            return Response({"error": "No hay suscriptores activos en la audiencia seleccionada."}, status=status.HTTP_400_BAD_REQUEST)
+            only_pending = not allow_resend
 
-        if campaign.status == EmailCampaign.STATUS_SCHEDULED:
+        with transaction.atomic():
+            campaign = EmailCampaign.objects.select_for_update().get(pk=pk)
+            if campaign.status == EmailCampaign.STATUS_PROCESSING:
+                return Response(
+                    {"error": "Esta campaña está siendo enviada en este momento."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            if campaign.is_sent and not allow_resend and not only_pending:
+                return Response(
+                    {"error": "Esta campaña ya ha sido enviada anteriormente. Usa 'Reenviar' o duplícala para reutilizarla."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            audience_qs = self._get_audience_queryset(campaign)
+            total_count = audience_qs.count()
+            if total_count == 0:
+                return Response(
+                    {"error": "No hay suscriptores activos en la audiencia seleccionada."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if only_pending:
+                sent_emails = {
+                    e.strip().lower()
+                    for e in EmailCampaignRecipientLog.objects.filter(
+                        campaign=campaign,
+                        status='SENT',
+                    ).values_list('email', flat=True)
+                }
+                pending_count = sum(
+                    1 for em in audience_qs.values_list('email', flat=True)
+                    if em.strip().lower() not in sent_emails
+                )
+                if pending_count == 0:
+                    campaign.status = EmailCampaign.STATUS_SENT
+                    campaign.is_sent = True
+                    campaign.sent_at = campaign.sent_at or timezone.now()
+                    campaign.last_error = ''
+                    campaign.locked_by = ''
+                    campaign.save(update_fields=['status', 'is_sent', 'sent_at', 'last_error', 'locked_by'])
+                    return Response(
+                        {"error": "Todos los suscriptores activos ya tienen registro de envío completado."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                target_count = pending_count
+            else:
+                target_count = total_count
+
+            campaign.status = EmailCampaign.STATUS_PROCESSING
+            campaign.processing_started_at = timezone.now()
+            campaign.locked_by = f"manual-{uuid.uuid4().hex[:8]}"
             campaign.scheduled_at = None
             campaign.next_retry_at = None
-            campaign.status = EmailCampaign.STATUS_DRAFT
-            campaign.save(update_fields=['scheduled_at', 'next_retry_at', 'status'])
+            campaign.last_error = ''
+            campaign.attempt_count = (campaign.attempt_count or 0) + 1
+            campaign.save(update_fields=[
+                'status', 'processing_started_at', 'locked_by',
+                'scheduled_at', 'next_retry_at', 'last_error', 'attempt_count',
+            ])
 
         base_url = self._resolve_base_url(request)
-        logger.info(f"Dispatching campaign {campaign.id} (resend={allow_resend}) to {sub_count} subscribers with base_url: {base_url}")
-        threading.Thread(target=send_campaign_emails, args=(campaign, base_url), daemon=True).start()
-        return Response({"message": f"La campaña comenzó a enviarse en segundo plano a {sub_count} suscriptores."}, status=status.HTTP_200_OK)
+        logger.info(
+            f"Dispatching campaign {campaign.id} (resend={allow_resend}, only_pending={only_pending}) "
+            f"to {target_count} subscribers with base_url: {base_url}"
+        )
+        threading.Thread(
+            target=send_campaign_emails,
+            args=(campaign, base_url, only_pending),
+            daemon=True,
+        ).start()
+        return Response({
+            "message": f"La campaña comenzó a enviarse en segundo plano a {target_count} destinatario(s).",
+            "target_count": target_count,
+            "only_pending": only_pending,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['get'], url_path='dispatch_queue')
+    def dispatch_queue(self, request, pk=None):
+        """
+        Retorna el estado de la cola de envío por destinatario (SENT, PENDING, FAILED)
+        con resumen global, filtros y paginación para el modal de cola de espera.
+        """
+        campaign = self.get_object()
+        audience_qs = self._get_audience_queryset(campaign)
+        logs_map = {
+            log.email.strip().lower(): log
+            for log in EmailCampaignRecipientLog.objects.filter(campaign=campaign)
+        }
+
+        status_filter = (request.query_params.get('status') or 'all').strip().lower()
+        search = (request.query_params.get('search') or '').strip().lower()
+
+        total = 0
+        sent_count = 0
+        failed_count = 0
+        pending_count = 0
+        filtered_items = []
+
+        for sub in audience_qs.only('id', 'email', 'name').iterator():
+            total += 1
+            norm_email = sub.email.strip().lower()
+            log_entry = logs_map.get(norm_email)
+            if log_entry and log_entry.status == 'SENT':
+                q_status = 'SENT'
+                sent_count += 1
+                sent_at = log_entry.sent_at
+            elif log_entry and log_entry.status == 'FAILED':
+                q_status = 'FAILED'
+                failed_count += 1
+                sent_at = None
+            else:
+                q_status = 'PENDING'
+                pending_count += 1
+                sent_at = None
+
+            if status_filter != 'all' and q_status.lower() != status_filter:
+                continue
+            if search and search not in norm_email and search not in (sub.name or '').lower():
+                continue
+
+            filtered_items.append({
+                'id': sub.id,
+                'email': sub.email,
+                'name': sub.name or '',
+                'queue_status': q_status,
+                'sent_at': sent_at.isoformat() if sent_at else None,
+            })
+
+        try:
+            page = max(1, int(request.query_params.get('page', 1)))
+        except (ValueError, TypeError):
+            page = 1
+        try:
+            page_size = max(1, min(200, int(request.query_params.get('page_size', 50))))
+        except (ValueError, TypeError):
+            page_size = 50
+
+        total_filtered = len(filtered_items)
+        start_idx = (page - 1) * page_size
+        page_items = filtered_items[start_idx:start_idx + page_size]
+        progress_percent = round((sent_count / total) * 100, 1) if total > 0 else 0.0
+
+        return Response({
+            'summary': {
+                'total': total,
+                'sent': sent_count,
+                'pending': pending_count,
+                'failed': failed_count,
+                'progress_percent': progress_percent,
+                'campaign_status': campaign.status,
+                'is_sent': campaign.is_sent,
+                'last_error': campaign.last_error or '',
+                'attempt_count': campaign.attempt_count,
+            },
+            'pagination': {
+                'page': page,
+                'page_size': page_size,
+                'total_filtered': total_filtered,
+                'total_pages': max(1, (total_filtered + page_size - 1) // page_size),
+            },
+            'results': page_items,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='mark_sent')
+    def mark_sent(self, request, pk=None):
+        """
+        Permite marcar manualmente correos como 'SENT' en EmailCampaignRecipientLog
+        (útil para reconciliar ejecuciones previas antes de reanudar la cola).
+        """
+        campaign = self.get_object()
+        if campaign.status == EmailCampaign.STATUS_PROCESSING:
+            return Response(
+                {"error": "No se puede modificar el registro mientras la campaña está en proceso."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        raw_emails = request.data.get('emails', [])
+        if isinstance(raw_emails, str):
+            raw_emails = [
+                part.strip()
+                for part in raw_emails.replace(',', '\n').replace(';', '\n').splitlines()
+                if part.strip()
+            ]
+        if not isinstance(raw_emails, list) or not raw_emails:
+            return Response(
+                {"error": "Proporciona una lista válida de correos en 'emails'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        valid_emails = []
+        invalid_emails = []
+        for item in raw_emails:
+            cleaned = str(item or '').strip().lower()
+            if not cleaned:
+                continue
+            try:
+                validate_email(cleaned)
+                valid_emails.append(cleaned)
+            except DjangoValidationError:
+                invalid_emails.append(cleaned)
+
+        if not valid_emails:
+            return Response(
+                {"error": "Ninguno de los correos proporcionados tiene un formato válido."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        unique_emails = list(dict.fromkeys(valid_emails))
+        with transaction.atomic():
+            for em in unique_emails:
+                EmailCampaignRecipientLog.objects.update_or_create(
+                    campaign=campaign,
+                    email=em,
+                    defaults={'status': 'SENT'},
+                )
+
+        return Response({
+            "marked_count": len(unique_emails),
+            "invalid_emails": invalid_emails,
+            "message": f"Se marcaron {len(unique_emails)} correo(s) como enviados en la cola.",
+        }, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='schedule')
     def schedule(self, request, pk=None):
