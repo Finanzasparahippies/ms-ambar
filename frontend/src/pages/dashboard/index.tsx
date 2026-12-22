@@ -6785,7 +6785,6 @@ export default function AdminDashboard() {
                                           c.template_type === 'mist' ? 'Mystic Mist' : c.template_type}
                                 </span>
 
-                                {c.is_sent ? (
                                 {c.status === 'SCHEDULED' ? (
                                   <span className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest flex items-center gap-1">
                                     <Clock size={9} /> Programado
