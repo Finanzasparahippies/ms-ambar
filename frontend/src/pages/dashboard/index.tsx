@@ -2254,7 +2254,9 @@ export default function AdminDashboard() {
     const formData = new FormData();
     formData.append('subject', campSubject);
     if (campMarketingList) {
-      formData.append('marketing_list', campMarketingList);
+      formData.append('marketing_list', String(campMarketingList));
+    } else {
+      formData.append('marketing_list', '');
     }
     formData.append('poem_text', finalPoemText);
     formData.append('email_title', finalEmailTitle);

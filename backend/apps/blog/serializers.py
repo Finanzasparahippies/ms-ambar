@@ -88,11 +88,13 @@ class EmailCampaignSerializer(serializers.ModelSerializer):
                 elif val is None or val == "":
                     mutable_data[field] = [] if field == "ctas" else {}
 
-        # Handle clearing images
+        # Handle clearing images and optional marketing_list FK
         if "bg_image" in mutable_data and mutable_data["bg_image"] in ("null", ""):
             mutable_data["bg_image"] = None
         if "image" in mutable_data and mutable_data["image"] in ("null", ""):
             mutable_data["image"] = None
+        if "marketing_list" in mutable_data and mutable_data["marketing_list"] in ("null", "", None):
+            mutable_data["marketing_list"] = None
 
         return super().to_internal_value(mutable_data)
 
