@@ -74,6 +74,7 @@ export const CampaignQueueModal: React.FC<CampaignQueueModalProps> = ({
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pastedEmails, setPastedEmails] = useState('');
   const [markingSent, setMarkingSent] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -200,6 +201,32 @@ export const CampaignQueueModal: React.FC<CampaignQueueModalProps> = ({
       showToast.error(err.response?.data?.error || 'Error al iniciar el envío.');
     } finally {
       setDispatching(false);
+    }
+  };
+
+  const handleReleaseLock = async () => {
+    if (!campaignId) return;
+    const confirmed = await showConfirm(
+      '¿Desbloquear esta cola? Úsalo solo si el envío se detuvo por un reinicio del servidor y quieres reanudar o conciliar manualmente.',
+      'Desbloquear Cola'
+    );
+    if (!confirmed) return;
+
+    setUnlocking(true);
+    const token = localStorage.getItem('token');
+    try {
+      const res = await axios.post(
+        `${apiUrl}/blog/campaigns/${campaignId}/release_lock/`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      showToast.success(res.data?.message || 'Cola desbloqueada.');
+      await fetchQueue();
+      onDispatched?.();
+    } catch (err: any) {
+      showToast.error(err.response?.data?.error || 'No se pudo desbloquear la cola.');
+    } finally {
+      setUnlocking(false);
     }
   };
 
@@ -530,6 +557,17 @@ export const CampaignQueueModal: React.FC<CampaignQueueModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {isProcessing && (
+              <button
+                type="button"
+                disabled={unlocking}
+                onClick={handleReleaseLock}
+                className="px-4 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/35 text-[10px] font-black uppercase tracking-widest text-red-200 disabled:opacity-40 transition-all"
+                title="Liberar bloqueo si el envío se interrumpió tras un reinicio"
+              >
+                {unlocking ? 'Desbloqueando...' : 'Desbloquear Cola'}
+              </button>
+            )}
             {summary && summary.sent > 0 && (
               <button
                 type="button"

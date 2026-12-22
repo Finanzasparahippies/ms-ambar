@@ -2014,6 +2014,33 @@ class EmailCampaignViewSet(viewsets.ModelViewSet):
             "message": f"Se marcaron {len(unique_emails)} correo(s) como enviados en la cola.",
         }, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=['post'], url_path='release_lock')
+    def release_lock(self, request, pk=None):
+        """
+        Libera manualmente un bloqueo 'PROCESSING' huérfano (por ejemplo, tras un reinicio de contenedor)
+        para permitir conciliar o reanudar la cola de inmediato sin esperar 15 minutos.
+        """
+        with transaction.atomic():
+            campaign = EmailCampaign.objects.select_for_update().get(pk=pk)
+            if campaign.status != EmailCampaign.STATUS_PROCESSING:
+                return Response(
+                    {"message": "La campaña no estaba bloqueada en estado PROCESSING."},
+                    status=status.HTTP_200_OK,
+                )
+            campaign.status = EmailCampaign.STATUS_FAILED
+            campaign.locked_by = ''
+            campaign.next_retry_at = None
+            campaign.last_error = 'Cola pausada/desbloqueada manualmente por el administrador.'
+            campaign.updated_by = request.user
+            campaign.save(update_fields=[
+                'status', 'locked_by', 'next_retry_at', 'last_error', 'updated_by',
+            ])
+
+        return Response({
+            "message": "Cola desbloqueada. Ya puedes conciliar o continuar el envío de pendientes.",
+            "status": campaign.status,
+        }, status=status.HTTP_200_OK)
+
     @action(detail=True, methods=['post'], url_path='schedule')
     def schedule(self, request, pk=None):
         """Programa una campaña para enviarse en una fecha y hora futura exacta (UTC)."""
