@@ -277,12 +277,18 @@ BREVO_EMAIL_HOST_PASSWORD = env("BREVO_EMAIL_HOST_PASSWORD", default="")
 BREVO_DEFAULT_FROM_EMAIL = env("BREVO_DEFAULT_FROM_EMAIL", default="Ms Ambar <hola@msambar.com>")
 
 # SMTP Amazon SES (Plan Premium/Failover)
-SES_EMAIL_HOST = env("SES_EMAIL_HOST", default="email-smtp.us-east-1.amazonaws.com")
+SES_EMAIL_HOST = env("SES_EMAIL_HOST", default="email-smtp.us-east-1.amazonaws.com").strip()
 SES_EMAIL_PORT = env.int("SES_EMAIL_PORT", default=587)
 SES_EMAIL_USE_TLS = env.bool("SES_EMAIL_USE_TLS", default=True)
-SES_EMAIL_HOST_USER = env("SES_EMAIL_HOST_USER", default="")
-SES_EMAIL_HOST_PASSWORD = env("SES_EMAIL_HOST_PASSWORD", default="")
+SES_EMAIL_HOST_USER = env("SES_EMAIL_HOST_USER", default="").strip()
+SES_EMAIL_HOST_PASSWORD = env("SES_EMAIL_HOST_PASSWORD", default="").strip()
 SES_DEFAULT_FROM_EMAIL = env("SES_DEFAULT_FROM_EMAIL", default="Ms Ambar <hola@msambar.com>")
+
+# AWS SES v2 API (boto3 - Recomendado en producción frente a SMTP)
+AWS_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID", default="").strip()
+AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY", default="").strip()
+AWS_REGION_NAME = env("AWS_REGION_NAME", default="us-east-1").strip()
+SES_CONFIGURATION_SET = env("SES_CONFIGURATION_SET", default="").strip()
 
 # Determinación dinámica del entorno activo para aislamiento estricto de logs (production, staging, test, local)
 if TESTING:

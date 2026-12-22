@@ -22,7 +22,10 @@ try:
     from botocore.exceptions import ClientError
 except ImportError:
     boto3 = None
-    ClientError = Exception
+
+    class ClientError(Exception):
+        """Placeholder when boto3 is not installed so generic Exceptions are not misclassified."""
+        pass
 
 
 class FailoverEmailBackend(BaseEmailBackend):
@@ -177,11 +180,16 @@ class FailoverEmailBackend(BaseEmailBackend):
                     if msg.bcc:
                         destination['BccAddresses'] = list(msg.bcc)
 
-                    ses_client.send_email(
-                        FromEmailAddress=ses_from,
-                        Destination=destination,
-                        Content={'Raw': {'Data': raw_bytes}},
-                    )
+                    send_kwargs = {
+                        'FromEmailAddress': ses_from,
+                        'Destination': destination,
+                        'Content': {'Raw': {'Data': raw_bytes}},
+                    }
+                    config_set = getattr(settings, 'SES_CONFIGURATION_SET', '')
+                    if config_set:
+                        send_kwargs['ConfigurationSetName'] = config_set
+
+                    ses_client.send_email(**send_kwargs)
                     log_email_event(
                         status='sent',
                         stream_type=stream_type,
@@ -217,7 +225,7 @@ class FailoverEmailBackend(BaseEmailBackend):
                     msg.from_email = original_from
 
             # Prioridad 2B: Fallback a SES SMTP estándar (o en tests unitarios con mocks)
-            elif ses_user and ses_pass:
+            if not sent_this_msg and ses_user and ses_pass:
                 try:
                     msg.from_email = ses_from
                     self._send_via_smtp_with_retry({

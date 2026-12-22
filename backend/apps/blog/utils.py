@@ -14,7 +14,10 @@ try:
     from botocore.exceptions import ClientError
 except ImportError:
     boto3 = None
-    ClientError = Exception
+
+    class ClientError(Exception):
+        """Placeholder when boto3 is not installed so generic Exceptions are not misclassified."""
+        pass
 
 
 from config.email_waterfall import (
@@ -140,67 +143,52 @@ def send_mail_waterfall(
 
         # ── PHASE 2: AMAZON SES (boto3 SES v2 send_email or SMTP fallback) ──
         ses_sent = False
-        ses_enabled = bool(getattr(settings, 'SES_EMAIL_HOST_USER', None) and getattr(settings, 'SES_EMAIL_HOST_PASSWORD', None))
-        
-        if ses_enabled:
+        aws_region = getattr(settings, 'AWS_REGION_NAME', 'us-east-1')
+        aws_key = getattr(settings, 'AWS_ACCESS_KEY_ID', None)
+        aws_secret = getattr(settings, 'AWS_SECRET_ACCESS_KEY', None)
+        ses_user = getattr(settings, 'SES_EMAIL_HOST_USER', None)
+        ses_pass = getattr(settings, 'SES_EMAIL_HOST_PASSWORD', None)
+        ses_from = resolved_from or getattr(settings, 'SES_DEFAULT_FROM_EMAIL', settings.DEFAULT_FROM_EMAIL)
+
+        # 2A: boto3 SES v2 API (preferred in production)
+        if boto3 and aws_key and aws_secret and not getattr(settings, 'TESTING', False):
             try:
-                # Try boto3 SES v2 if configured and available
-                aws_region = getattr(settings, 'AWS_REGION_NAME', 'us-east-1')
-                aws_key = getattr(settings, 'AWS_ACCESS_KEY_ID', None)
-                aws_secret = getattr(settings, 'AWS_SECRET_ACCESS_KEY', None)
-                
-                ses_from = resolved_from or getattr(settings, 'SES_DEFAULT_FROM_EMAIL', settings.DEFAULT_FROM_EMAIL)
-                if boto3 and aws_key and aws_secret:
-                    ses_client = boto3.client('sesv2', region_name=aws_region, aws_access_key_id=aws_key, aws_secret_access_key=aws_secret)
+                ses_client = boto3.client(
+                    'sesv2',
+                    region_name=aws_region,
+                    aws_access_key_id=aws_key,
+                    aws_secret_access_key=aws_secret,
+                )
 
-                    # Rate limiting control (e.g. sleep 0.05s to respect rate limits)
-                    time.sleep(0.05)
+                # Rate limiting control (e.g. sleep 0.05s to respect rate limits)
+                time.sleep(0.05)
 
-                    msg = _build_msg(ses_from)
-                    raw_bytes = msg.message().as_bytes()
-                    ses_client.send_email(
-                        FromEmailAddress=ses_from,
-                        Destination={'ToAddresses': [recipient]},
-                        Content={'Raw': {'Data': raw_bytes}},
-                    )
-                    log_email_event(
-                        status='sent',
-                        stream_type=stream,
-                        provider='aws_ses_v2',
-                        recipient_list=[recipient],
-                        message_id=msg.extra_headers.get('Message-ID', ''),
-                    )
-                    success_providers.append("Amazon SES")
-                    ses_sent = True
-                else:
-                    # Fallback to SMTP SES backend
-                    backend_class = 'django.core.mail.backends.locmem.EmailBackend' if getattr(settings, 'TESTING', False) else 'django.core.mail.backends.smtp.EmailBackend'
-                    ses_conn = get_connection(
-                        backend=backend_class,
-                        host=settings.SES_EMAIL_HOST,
-                        port=settings.SES_EMAIL_PORT,
-                        username=settings.SES_EMAIL_HOST_USER,
-                        password=settings.SES_EMAIL_HOST_PASSWORD,
-                        use_tls=settings.SES_EMAIL_USE_TLS,
-                        timeout=email_timeout,
-                    )
-                    msg = _build_msg(ses_from, conn=ses_conn)
-                    msg.send(fail_silently=False)
+                msg = _build_msg(ses_from)
+                raw_bytes = msg.message().as_bytes()
+                send_kwargs = {
+                    'FromEmailAddress': ses_from,
+                    'Destination': {'ToAddresses': [recipient]},
+                    'Content': {'Raw': {'Data': raw_bytes}},
+                }
+                config_set = getattr(settings, 'SES_CONFIGURATION_SET', '')
+                if config_set:
+                    send_kwargs['ConfigurationSetName'] = config_set
 
-                    log_email_event(
-                        status='sent',
-                        stream_type=stream,
-                        provider='aws_ses_smtp',
-                        recipient_list=[recipient],
-                        message_id=msg.extra_headers.get('Message-ID', ''),
-                    )
-                    success_providers.append("Amazon SES")
-                    ses_sent = True
+                ses_client.send_email(**send_kwargs)
+                log_email_event(
+                    status='sent',
+                    stream_type=stream,
+                    provider='aws_ses_v2',
+                    recipient_list=[recipient],
+                    message_id=msg.extra_headers.get('Message-ID', ''),
+                )
+                success_providers.append("Amazon SES")
+                ses_sent = True
             except ClientError as ce:
                 log_email_event(
                     status='failed_failover',
                     stream_type=stream,
-                    provider='aws_ses',
+                    provider='aws_ses_v2',
                     recipient_list=[recipient],
                     error=ce,
                     level=logging.WARNING,
@@ -210,12 +198,48 @@ def send_mail_waterfall(
                 log_email_event(
                     status='failed_failover',
                     stream_type=stream,
-                    provider='aws_ses',
+                    provider='aws_ses_v2',
                     recipient_list=[recipient],
                     error=ses_e,
                     level=logging.WARNING,
                 )
                 last_error = ses_e
+
+        # 2B: Fallback to SES SMTP if SES v2 is unconfigured, in TESTING, or failed
+        if not ses_sent and ses_user and ses_pass:
+            try:
+                backend_class = 'django.core.mail.backends.locmem.EmailBackend' if getattr(settings, 'TESTING', False) else 'django.core.mail.backends.smtp.EmailBackend'
+                ses_conn = get_connection(
+                    backend=backend_class,
+                    host=settings.SES_EMAIL_HOST,
+                    port=settings.SES_EMAIL_PORT,
+                    username=ses_user,
+                    password=ses_pass,
+                    use_tls=settings.SES_EMAIL_USE_TLS,
+                    timeout=email_timeout,
+                )
+                msg = _build_msg(ses_from, conn=ses_conn)
+                msg.send(fail_silently=False)
+
+                log_email_event(
+                    status='sent',
+                    stream_type=stream,
+                    provider='aws_ses_smtp',
+                    recipient_list=[recipient],
+                    message_id=msg.extra_headers.get('Message-ID', ''),
+                )
+                success_providers.append("Amazon SES")
+                ses_sent = True
+            except Exception as ses_smtp_e:
+                log_email_event(
+                    status='failed_failover',
+                    stream_type=stream,
+                    provider='aws_ses_smtp',
+                    recipient_list=[recipient],
+                    error=ses_smtp_e,
+                    level=logging.WARNING,
+                )
+                last_error = ses_smtp_e
 
         if ses_sent:
             continue
